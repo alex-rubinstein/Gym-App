@@ -26,3 +26,19 @@ test("données cohérentes", () => { for (const x of Object.values(SEANCES)) for
 test("ingrédients : les calories collent aux macros, fibres tolérées", () => { for (const [k, [, kcal, p, g, l]] of Object.entries(ING)) { const c = 4 * p + 4 * g + 9 * l; assert.ok(Math.abs(c - kcal) <= Math.max(16, kcal * .1), `${k} ${kcal} vs ${c}`); } });
 test("recettes : ingrédients connus, repas à 30 g de protéines ou presque", () => { for (const r of RECETTES) { for (const i in r.i) assert.ok(ING[i], i); const m = L.macros(r); console.log(r.n, m); assert.ok(m.k > 200 && m.k < 900); assert.ok(m.p >= (r.m == "repas" ? 24 : 20), r.n); } });
 test("suggestions : ce qui rentre d'abord", () => { const l = L.suggestions(600); const i = l.findIndex(r => L.macros(r).k > 600); assert.ok(i > 0 && l.slice(i).every(r => L.macros(r).k > 600)); assert.equal(l.length, RECETTES.length); });
+test("scan : la réponse est nettoyée et suit les grammes corrigés", () => {
+  const r = L.lireScan({ plat_visible: true, nom: " Poulet riz ", doute: "L'huile est supposée.", aliments: [
+    { nom: "Riz cuit", grammes: 200, kcal: 260, proteines: 5, glucides: 56, lipides: 0.6 },
+    { nom: "Poulet", grammes: 150, kcal: 0, proteines: 45, glucides: 0, lipides: 4 },
+    { nom: "Vide", grammes: 0, kcal: 10, proteines: 0, glucides: 0, lipides: 0 },
+    { nom: "Faux", grammes: "beaucoup", kcal: 10, proteines: 0, glucides: 0, lipides: 0 }] });
+  assert.equal(r.n, "Poulet riz"); assert.equal(r.al.length, 2); assert.equal(r.al[1].k, 216);
+  assert.deepEqual(L.totalScan(r.al), { k: 476, p: 50, g: 56, l: 5 });
+  r.al[0].q = 100; assert.deepEqual(L.totalScan(r.al), { k: 346, p: 48, g: 28, l: 4 });
+  r.al[0].q = 0; assert.equal(L.totalScan(r.al).k, 216);
+});
+test("scan : pas de plat ou réponse inutilisable", () => {
+  for (const x of [null, {}, { plat_visible: false, nom: "", aliments: [], doute: "" }, { plat_visible: true, nom: "x", aliments: [], doute: "" }]) assert.throws(() => L.lireScan(x), /plat/);
+  const r = L.lireScan({ plat_visible: true, nom: "", doute: null, aliments: [{ nom: "x".repeat(200), grammes: 99999, kcal: 100, proteines: -5, glucides: 1, lipides: 1 }] });
+  assert.equal(r.n, "Plat scanné"); assert.equal(r.al[0].n.length, 60); assert.equal(r.al[0].q, 3000); assert.equal(r.al[0].p, 0); assert.equal(r.doute, "");
+});

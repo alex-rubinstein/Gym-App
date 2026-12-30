@@ -74,3 +74,16 @@ export function importer(texte) {
   if (r.run && !(Array.isArray(r.run.x) && r.run.x.length && r.run.x.every(o => ok(o.id)))) r.run = null;
   return r;
 }
+
+// ---- Scan d'un plat ----
+// Un aliment : n nom, q grammes affichés, b grammes estimés au départ, puis k p g l pour b grammes.
+const positif = x => typeof x == "number" && Number.isFinite(x) ? Math.max(0, x) : 0, texteCourt = (x, n) => typeof x == "string" ? x.trim().slice(0, n) : "";
+export function lireScan(r) {
+  const al = (r?.plat_visible && Array.isArray(r.aliments) ? r.aliments : []).slice(0, 15).map(a => {
+    const p = positif(a?.proteines), g = positif(a?.glucides), l = positif(a?.lipides), q = Math.round(Math.min(3000, positif(a?.grammes)));
+    return { n: texteCourt(a?.nom, 60), q, b: q, k: positif(a?.kcal) || 4 * p + 4 * g + 9 * l, p, g, l };
+  }).filter(a => a.n && a.q);
+  if (!al.length) throw new Error("Aucun plat reconnu sur cette photo.");
+  return { n: texteCourt(r.nom, 60) || "Plat scanné", doute: texteCourt(r.doute, 200), al };
+}
+export const totalScan = al => Object.fromEntries(["k", "p", "g", "l"].map(c => [c, Math.round(al.reduce((s, a) => s + a[c] * a.q / a.b, 0))]));

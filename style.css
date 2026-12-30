@@ -15,6 +15,7 @@ button:active{filter:brightness(1.15)}button:disabled{opacity:.4}
 .card{background:var(--card);border-radius:20px;margin:0 16px 12px;padding:16px}.pad{margin:0 16px 12px}
 .row{display:flex;align-items:center;gap:12px}.row>:first-child{flex:1}.row>:is(button,input,b){flex:none}
 .list>*+*{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+a{color:var(--sand)}.row>span{overflow-wrap:anywhere}
 .hero{position:relative;overflow:hidden;background:var(--green);color:var(--on);padding:calc(22px + var(--top)) 16px 20px;border-radius:0 0 28px 28px}
 .hero.off{background:var(--sand)}.hero>*{position:relative}.hero .plate{position:absolute;right:-92px;top:calc(var(--top) - 64px);width:270px}
 .hero p{font-weight:600;max-width:64%}.hero h1{margin:6px 0 10px;max-width:74%}
@@ -49,6 +50,8 @@ input::placeholder,textarea::placeholder{color:var(--dim);font-weight:400}
 input[type=checkbox]{width:28px;height:28px;accent-color:var(--green)}label.row{min-height:44px}.lab{display:block;margin-top:12px}.lab small{display:block;margin-bottom:4px}
 dialog{border:0;border-radius:24px;background:var(--card);color:var(--ink);width:min(440px,calc(100% - 24px));padding:18px;max-height:84dvh;overflow:auto;overscroll-behavior:contain}dialog::backdrop{background:#000b}
 dialog .opt{width:100%;margin-top:8px;text-align:start}dialog h3{font-size:20px}
+.vue{display:block;width:100%;max-height:34dvh;object-fit:cover;border-radius:16px;margin:12px 0}.erreur{background:#4a2422;border-radius:12px;padding:10px 12px;margin-top:12px}
+.attend{height:9px;border-radius:9px;background:var(--line);overflow:hidden;margin:14px 0}.attend i{display:block;height:100%;width:35%;border-radius:9px;background:var(--green);animation:va 1.2s ease-in-out infinite alternate}@keyframes va{to{transform:translateX(186%)}}
 .macro{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}.macro .bar{margin:5px 0}.macro b{font-size:15px}
 .rec{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:center;width:100%;text-align:start;background:var(--card);border-radius:20px;padding:12px;margin-bottom:8px;font-weight:400}.rec b{line-height:1.25;display:block}
 .plat{aspect-ratio:1;border-radius:50%;border:5px solid var(--ink);box-shadow:inset 0 0 0 3px #0003}
@@ -57,4 +60,4 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px}
 table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 0;border-top:1px solid var(--line)}td+td{text-align:end}
 .edit{display:flex;gap:6px}.edit button{padding:0;width:44px}
 #toast{position:fixed;z-index:9;left:16px;right:16px;bottom:calc(92px + var(--bot));max-width:448px;margin:auto;background:var(--ink);color:#12181a;border-radius:16px;padding:12px 16px;font-weight:600;display:none;align-items:center;gap:12px}#toast.on{display:flex}#toast span{flex:1}#toast button{background:#12181a;color:var(--ink)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.attend i{animation:none;width:100%;opacity:.5}}
