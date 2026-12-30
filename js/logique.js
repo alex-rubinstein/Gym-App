@@ -1,0 +1,76 @@
+// Calculs purs, sans écran ni stockage. Testés dans tests/logique.test.mjs.
+import { EX, SEANCES, SEMAINES, ING, RECETTES } from "./donnees.js";
+export const VERSION_DONNEES = 1;
+const H = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40], P = [1.1, 3.4, 5.7, 7.9, 10.2, 12.5, 14.7, 17], M = [5, 7, 9, 11, 14, 16, 18, 20, 23, 27, 32, 36, 41, 45, 50, 54, 59, 64, 68, 73, 77, 82, 86, 91];
+const copie = o => JSON.parse(JSON.stringify(o));
+export const neuf = () => ({
+  v: VERSION_DONNEES, pret: false, prog: "pp", plan: copie(SEMAINES), ses: copie(SEANCES), perso: {}, regl: {},
+  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, jours: {}, hist: [], fav: [], run: null, sauve: null,
+});
+export const ex = (S, id) => S.perso[id] || EX[id];
+export const tous = S => ({ ...EX, ...S.perso });
+export const cle = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const date = k => { const [a, m, j] = k.split("-").map(Number); return new Date(a, m - 1, j); };
+export const lundi = d => cle(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7));
+export const nombre = t => { const n = parseFloat(String(t).replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : null; };
+export function lirePas(t) {
+  const m = String(t).replace(/(\d)\s+(?=\d)/g, "$1").match(/\d+(?:[.,]\d+)*/); if (!m) return null;
+  // « 8,123 » ou « 12.345 » : séparateur de milliers. « 8123.45 » : décimales.
+  const n = /^\d{1,3}([.,]\d{3})+$/.test(m[0]) ? m[0].replace(/[.,]/g, "") : m[0].replace(",", ".");
+  return Math.round(parseFloat(n));
+}
+export const echelle = e => { const b = e.t == "halteres" ? H : e.t == "poulie" && !(e.kg[0] >= 10) ? P : M; return [...new Set([...b, ...e.kg.filter(k => k)])].sort((a, b) => a - b); };
+export function cran(e, kg, sens) {
+  if (kg == null) return e.t == "poulie" ? 3.4 : 10;
+  const l = echelle(e); return (sens > 0 ? l.find(x => x > kg) : l.findLast(x => x < kg)) ?? kg;
+}
+export const seuil = e => e.r || 12;
+export function derniere(S, id, v) {
+  const l = S.hist.flatMap(h => h.x.filter(x => x.id == id && x.sets?.length));
+  return (v == null ? null : l.findLast(x => x.v == v)) || l.at(-1) || null;
+}
+// Prépare les séries : charges de la dernière fois, un cran de plus si toutes les séries ont atteint le seuil.
+export function prepare(S, id, v = 0) {
+  const e = ex(S, id); if (e.t == "cardio") return { sets: [], info: { type: "cardio" } };
+  const d = derniere(S, id, v), top = seuil(e);
+  if (!d) return { sets: e.kg.map((kg, i) => ({ kg, r: [12, 10, 8][i] ?? 8, ok: false })), info: { type: e.kg[0] == null ? "chercher" : "neuf" } };
+  const n = Math.max(e.kg.length, d.sets.length), plein = d.sets.length >= e.kg.length && d.sets.every(s => s.r >= top), monte = plein && e.t != "corps";
+  const sets = Array.from({ length: n }, (_, i) => { const s = d.sets[i] || d.sets.at(-1); return { kg: monte ? cran(e, s.kg, e.assist ? -1 : 1) : s.kg, r: monte ? 8 : s.r, ok: false }; });
+  return { sets, info: { type: monte ? "monte" : "garde", avant: d.sets } };
+}
+export const lancer = (S, k, maintenant) => ({ k, i: 0, repos: 0, debut: maintenant, x: S.ses[k].x.map(id => element(S, id)) });
+export function element(S, id) { const v = S.regl[id]?.v || 0, e = ex(S, id); return { id, v, cur: 0, done: false, o: e.t == "cardio" ? Math.min(S.regl[id]?.o ?? (id == "walk" ? 1 : 0), e.o.length - 1) : 0, ...prepare(S, id, v) }; }
+export const fini = (S, o) => ex(S, o.id).t == "cardio" ? o.done : o.sets.length > 0 && o.sets.every(s => s.ok);
+export function bilan(S, run, jour, maintenant) {
+  const x = run.x.flatMap(o => {
+    const e = ex(S, o.id); if (e.t == "cardio") return o.done ? [{ id: o.id, min: e.o[o.o][0] }] : [];
+    const sets = o.sets.filter(s => s.ok).map(s => ({ kg: s.kg || 0, r: s.r })); return sets.length ? [{ id: o.id, v: o.v || 0, sets }] : [];
+  });
+  return x.length ? { id: maintenant, date: cle(jour), k: run.k, n: S.ses[run.k]?.n || "Séance", min: Math.max(1, Math.round((maintenant - run.debut) / 60000)), x } : null;
+}
+export const volume = (S, h) => h.x.reduce((t, x) => { const e = ex(S, x.id); return t + (!x.sets || !e || e.assist ? 0 : x.sets.reduce((a, s) => a + s.kg * s.r, 0) * (e.t == "halteres" ? 2 : 1)); }, 0);
+export const duree = (S, ids) => ids.reduce((a, i) => { const e = ex(S, i); return a + (e.t == "cardio" ? e.o[element(S, i).o][0] : e.kg.length * 3); }, 0);
+export function courbe(S, id) {
+  const e = ex(S, id), par = {};
+  for (const h of S.hist) for (const x of h.x) if (x.id == id && x.sets) { const y = Math[e.assist ? "min" : "max"](...x.sets.map(s => s.kg)); par[h.date] = h.date in par ? Math[e.assist ? "min" : "max"](par[h.date], y) : y; }
+  return Object.keys(par).sort().map(d => ({ d, y: par[d] }));
+}
+export const poids = S => Object.keys(S.jours).filter(d => S.jours[d].poids).sort().map(d => ({ d, y: S.jours[d].poids }));
+export const macros = r => { const t = { k: 0, p: 0, g: 0, l: 0 }; for (const i in r.i) ["k", "p", "g", "l"].forEach((c, j) => t[c] += ING[i][j + 1] * r.i[i] / 100); for (const c in t) t[c] = Math.round(t[c]); return t; };
+export const total = l => l.reduce((t, r) => ({ k: t.k + r.k, p: t.p + r.p, g: t.g + r.g, l: t.l + r.l }), { k: 0, p: 0, g: 0, l: 0 });
+export const suggestions = reste => RECETTES.map(r => ({ r, m: macros(r) })).sort((a, b) => (a.m.k > reste) - (b.m.k > reste) || (a.r.m == "collation") - (b.r.m == "collation") || b.m.p / b.m.k - a.m.p / a.m.k).map(x => x.r);
+
+const objet = o => o && typeof o == "object" && !Array.isArray(o), num = n => typeof n == "number" && Number.isFinite(n) && n >= 0;
+export function importer(texte) {
+  let d; try { d = JSON.parse(texte); } catch { throw new Error("Ce fichier n'est pas une sauvegarde de l'appli."); }
+  if (!objet(d) || !objet(d.jours) || !Array.isArray(d.hist) || !objet(d.ses)) throw new Error("Ce fichier n'est pas une sauvegarde de l'appli.");
+  if (d.v > VERSION_DONNEES) throw new Error("Cette sauvegarde vient d'une version plus récente. Mets d'abord l'appli à jour.");
+  const b = neuf(), r = { ...b, ...d, v: VERSION_DONNEES, buts: { ...b.buts, ...d.buts }, plan: { ...b.plan, ...d.plan }, ses: { ...b.ses, ...d.ses } };
+  for (const id in r.perso) { const e = r.perso[id]; if (!objet(e) || typeof e.n != "string" || !["machine", "halteres", "corps"].includes(e.t) || !Array.isArray(e.kg) || !Array.isArray(e.c)) delete r.perso[id]; }
+  for (const h of r.hist) if (!objet(h) || !/^\d{4}-\d\d-\d\d$/.test(h.date) || !Array.isArray(h.x) || h.x.some(x => x.sets ? !x.sets.every(s => num(s.kg) && num(s.r)) : !num(x.min))) throw new Error("L'historique de ce fichier est abîmé.");
+  const ok = i => !!ex(r, i);
+  r.hist = r.hist.map(h => ({ ...h, x: h.x.filter(x => ok(x.id)) })).filter(h => h.x.length);
+  for (const k in r.ses) r.ses[k] = { ...r.ses[k], x: r.ses[k].x.filter(ok) };
+  if (r.run && !(Array.isArray(r.run.x) && r.run.x.length && r.run.x.every(o => ok(o.id)))) r.run = null;
+  return r;
+}

@@ -1,0 +1,11 @@
+{
+  "name": "ma-seance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/logique.test.mjs && node outils/version.mjs --verifier",
+    "e2e": "node tests/parcours.mjs",
+    "version-appli": "node outils/version.mjs",
+    "start": "python3 -m http.server 8080"
+  }
+}
