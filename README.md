@@ -1,6 +1,6 @@
 # Ma séance
 
-Appli de musculation à installer sur téléphone. Site statique, sans compilation. Elle marche hors ligne et garde les données sur le téléphone. Seul le scan des plats demande une connexion.
+Appli de musculation à installer sur téléphone. Site statique, sans compilation. Elle marche hors ligne et garde les données sur le téléphone. Seuls le scan des plats et la réception des pas et du sommeil demandent une connexion.
 
 ## Règles de conception
 
@@ -15,6 +15,9 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 - `js/dessins.js` : poulie, haltères, courbes
 - `js/app.js` : écrans et actions
 - `js/scan.js` : estimation d'un plat à partir d'une photo
+- `js/aliments.js` : recherche dans la table des aliments
+- `js/ciqual.json` : table des aliments, générée par `outils/ciqual.mjs`
+- `js/sante.js` : pas et sommeil envoyés par le raccourci iPhone
 - `js/sdk/` : SDK officiel d'Anthropic, généré par `npm run sdk`, à ne pas modifier
 - `sw.js` : fonctionnement hors ligne
 
@@ -25,6 +28,18 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 - Ce stockage est partagé par toutes les pages de `alex-rubinstein.github.io`. N'y publie pas de code auquel tu ne fais pas confiance.
 - La photo est réduite sur le téléphone, sans le lieu ni la date, puis envoyée. Elle n'est pas gardée par l'appli.
 - Si le modèle refuse une photo à tort, un autre modèle prend le relais (`fallbacks`).
+
+## Table des aliments
+
+- Source : Ciqual 2025, Anses, version du 3 novembre 2025, https://doi.org/10.57745/RDMHWY, Licence Ouverte 2.0. L'export utilisé vient d'une copie publique. Calories, protéines, glucides et lipides y sont identiques à ceux d'une deuxième copie, sur les 3 484 aliments. 86 aliments sans valeurs suffisantes sont écartés.
+- L'IA estime le poids de chaque aliment simple, la table donne les valeurs. Si aucun aliment ne correspond clairement, l'estimation de l'IA est gardée. Les plats composés et les étiquettes ne passent pas par la table.
+
+## Pas et sommeil
+
+- Une page web ne peut pas lire Santé. Un raccourci iPhone lit les pas et le sommeil, puis remplace le texte de la fiche n° 1 du dépôt privé `Gym` (`PATCH`). L'appli lit cette fiche à l'ouverture.
+- Une ligne par mesure : `pas ; début ; valeur` ou `dodo ; début ; fin ; valeur`. Les lignes non comprises sont montrées dans les réglages.
+- La clé GitHub n'ouvre que les fiches de ce dépôt privé. Elle est dans le stockage du navigateur (`ma-seance-sante`) et dans le raccourci, jamais dans ce dépôt ni dans les sauvegardes.
+- Santé est illisible quand l'iPhone est verrouillé : le raccourci se déclenche donc à l'ouverture d'une appli.
 
 ## Commandes
 
@@ -43,4 +58,4 @@ GitHub Pages publie la branche `gh-pages` : https://alex-rubinstein.github.io/Gy
 
 ## Prochaines étapes
 
-Compte en ligne et envoi automatique des pas, code-barres, davantage de recettes.
+Code-barres, davantage de recettes, réglages du scan après les premiers essais.

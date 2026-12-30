@@ -78,12 +78,52 @@ export function importer(texte) {
 // ---- Scan d'un plat ----
 // Un aliment : n nom, q grammes affichés, b grammes estimés au départ, puis k p g l pour b grammes.
 const positif = x => typeof x == "number" && Number.isFinite(x) ? Math.max(0, x) : 0, texteCourt = (x, n) => typeof x == "string" ? x.trim().slice(0, n) : "";
-export function lireScan(r) {
+// trouver(nom, valeurs pour 100 g) rend un aliment de la table Ciqual ou rien. L'IA donne alors le poids, la table donne les valeurs.
+export const garnir = (o, a) => Object.assign(o, { t: a[0], b: 100, k: a[1], p: a[2], g: a[3], l: a[4] });
+export function lireScan(r, trouver) {
   const al = (r?.plat_visible && Array.isArray(r.aliments) ? r.aliments : []).slice(0, 15).map(a => {
     const p = positif(a?.proteines), g = positif(a?.glucides), l = positif(a?.lipides), q = Math.round(Math.min(3000, positif(a?.grammes)));
-    return { n: texteCourt(a?.nom, 60), q, b: q, k: positif(a?.kcal) || 4 * p + 4 * g + 9 * l, p, g, l };
+    const o = { n: texteCourt(a?.nom, 60), q, b: q, k: positif(a?.kcal) || 4 * p + 4 * g + 9 * l, p, g, l }, c = x => x * 100 / q;
+    const t = q && a?.nature == "aliment" && trouver?.(o.n, { k: c(o.k), p: c(p), g: c(g), l: c(l) }); return t ? garnir({ ...o, est: { b: q, k: o.k, p, g, l } }, t) : o;
   }).filter(a => a.n && a.q);
   if (!al.length) throw new Error("Aucun plat reconnu sur cette photo.");
   return { n: texteCourt(r.nom, 60) || "Plat scanné", doute: texteCourt(r.doute, 200), al };
 }
 export const totalScan = al => Object.fromEntries(["k", "p", "g", "l"].map(c => [c, Math.round(al.reduce((s, a) => s + a[c] * a.q / a.b, 0))]));
+// Nom d'un repas composé à la main : « Riz blanc, Poulet ».
+export const nomRepas = al => al.map(a => a.n.split(/[,(]/)[0].trim()).join(", ").slice(0, 60) || "Repas";
+
+// ---- Pas et sommeil envoyés par le raccourci iPhone. Une ligne par mesure : « pas ; début ; valeur » ou « dodo ; début ; fin ; valeur ».
+const MOIS = ["jan", "fev", "mar", "avr", "mai", "juin", "juil", "aou", "sep", "oct", "nov", "dec"], MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const nu = t => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+// Heure du téléphone telle qu'écrite, en minutes. Accepte ISO, 30/12/2026 08:12, 30 déc. 2026 à 08:12, Dec 30, 2026 at 8:12 AM.
+export function minutes(t) {
+  const x = nu(t); let a, m, j, r;
+  if (r = x.match(/(\d{4})-(\d\d)-(\d\d)/)) [, a, m, j] = r; else if (r = x.match(/(\d{1,2})[/.](\d{1,2})[/.](\d{4})/)) [, j, m, a] = r;
+  else if (r = x.match(/(\d{1,2})(?:er)? ([a-z]{3,})\.? (\d{4})/) || x.match(/([a-z]{3,})\.? (\d{1,2}),? (\d{4})/)) { const mot = /^\d/.test(r[1]) ? r[2] : r[1]; j = mot == r[2] ? r[1] : r[2]; a = r[3]; m = 1 + [MOIS, MONTHS].map(l => l.findIndex(k => mot.startsWith(k))).find(i => i >= 0); }
+  if (!(m >= 1 && m <= 12 && j >= 1 && j <= 31)) return null;
+  const h = x.slice(r.index + r[0].length).match(/(\d{1,2})[:h](\d\d)(?::\d\d)?(?:[.,]\d+)? ?(am|pm)?/), H = h ? h[3] ? h[1] % 12 + (h[3] == "pm" ? 12 : 0) : +h[1] : 0;
+  return Date.UTC(a, m - 1, j, H, h ? +h[2] : 0) / 60000;
+}
+export function lireSante(texte) {
+  const pas = {}, dodo = {}, jourDe = m => new Date(m * 60000).toISOString().slice(0, 10); let illisible = "";
+  for (const ligne of String(texte || "").split(/\r?\n/)) {
+    const c = ligne.split(";").map(x => x.trim()), quoi = nu(c[0]); if (quoi != "pas" && quoi != "dodo") continue;
+    const d = minutes(c[1] || "");
+    if (quoi == "pas") { const n = lirePas(c[2] || ""); if (d == null || n == null) { illisible ||= ligne; continue; } const k = jourDe(d); pas[k] = (pas[k] || 0) + n; continue; }
+    const f = minutes(c[2] || ""), v = nu(c[3] || ""); if (d == null || f == null || f < d || f - d > 1440 || !v) { illisible ||= ligne; continue; }
+    if (/eveil|awake/.test(v)) continue;
+    // Une nuit appartient au jour du réveil ; après 18 h, au lendemain.
+    (dodo[jourDe(f + 360)] ||= []).push([d, f, /\blit\b|in ?bed/.test(v)]);
+  }
+  // Le jour le plus ancien est coupé par la période demandée : il est ignoré.
+  const garde = o => { const l = Object.keys(o).sort(); return l.length > 1 ? l.slice(1) : l; }, nuits = {};
+  for (const k of garde(dodo)) {
+    const dort = dodo[k].filter(x => !x[2]), l = (dort.length ? dort : dodo[k]).sort((x, y) => x[0] - y[0]); let t = 0, fin = -Infinity;
+    for (const [d, f] of l) { t += Math.max(0, f - Math.max(d, fin)); fin = Math.max(fin, f); } // deux applis qui mesurent la même nuit ne comptent pas double
+    if (t && t <= 1440) nuits[k] = { min: t, lit: !dort.length };
+  }
+  return { pas: Object.fromEntries(garde(pas).filter(k => pas[k] <= 200000).map(k => [k, pas[k]])), nuits, illisible: illisible.slice(0, 120) };
+}
+export function noterSante(S, d) { for (const k in d.pas) (S.jours[k] ||= {}).pas = d.pas[k]; for (const k in d.nuits) (S.jours[k] ||= {}).nuit = d.nuits[k]; }
+export const heures = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;

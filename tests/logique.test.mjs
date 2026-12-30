@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import * as L from "../js/logique.js"; import { EX, SEANCES, ING, RECETTES, PROGRAMMES, SEMAINES } from "../js/donnees.js";
+import * as L from "../js/logique.js"; import { EX, SEANCES, ING, RECETTES, PROGRAMMES, SEMAINES } from "../js/donnees.js"; import { readFileSync } from "node:fs"; import { preparer, chercher, associer } from "../js/aliments.js";
 const etat = (hist = []) => ({ ...L.neuf(), hist });
 const s = (...l) => l.map(([kg, r]) => ({ kg, r }));
 const passe = (id, sets, v = 0) => ({ date: "2026-12-29", x: [{ id, v, sets }] });
@@ -41,4 +41,30 @@ test("scan : pas de plat ou réponse inutilisable", () => {
   for (const x of [null, {}, { plat_visible: false, nom: "", aliments: [], doute: "" }, { plat_visible: true, nom: "x", aliments: [], doute: "" }]) assert.throws(() => L.lireScan(x), /plat/);
   const r = L.lireScan({ plat_visible: true, nom: "", doute: null, aliments: [{ nom: "x".repeat(200), grammes: 99999, kcal: 100, proteines: -5, glucides: 1, lipides: 1 }] });
   assert.equal(r.n, "Plat scanné"); assert.equal(r.al[0].n.length, 60); assert.equal(r.al[0].q, 3000); assert.equal(r.al[0].p, 0); assert.equal(r.doute, "");
+});
+const CIQUAL = JSON.parse(readFileSync(new URL("../js/ciqual.json", import.meta.url))), base = preparer(CIQUAL);
+test("Ciqual : table complète et plausible", () => { assert.ok(CIQUAL.length > 3300); for (const [n, ...v] of CIQUAL) assert.ok(n && v.length == 4 && v.every(x => x >= 0) && v[0] <= 905 && v[1] + v[2] + v[3] <= 103, n); });
+test("Ciqual : les aliments courants trouvent le bon, avec la bonne cuisson", () => {
+  for (const [n, k, p, g, l, attendu] of [["Riz blanc, cuit", 130, 2.7, 28, .3, /^Riz blanc, cuit/], ["Blanc de poulet grillé", 160, 30, 0, 3.5, /^Poulet, filet sans peau grillé/], ["Pâtes, cuites", 158, 5.8, 31, .9, /standard, cuites/], ["Noix", 680, 15, 7, 65, /cerneau/], ["Steak haché 5 % MG, cuit", 155, 26, 0, 5.5, /5% MG cuit/], ["Œuf au plat", 190, 13.6, .8, 15, /^Oeuf au plat/], ["Huile d'olive", 890, 0, 0, 99, /^Huile d'olive/], ["Avocat, cru", 160, 2, 2, 15, /^Avocat/]]) assert.match(associer(n, { k, p, g, l }, base)?.[0] || "rien", attendu, n);
+});
+test("Ciqual : dans le doute, pas d'association", () => { for (const [n, k, p, g, l] of [["Whey", 390, 78, 8, 6], ["Skyr nature", 60, 10.5, 4, .2], ["Riz blanc, cuit", 350, 7, 78, .6], ["zzz", 100, 1, 1, 1], ["", 1, 1, 1, 1]]) assert.equal(associer(n, { k, p, g, l }, base), null, n); assert.deepEqual(chercher("  ", base), []); });
+test("scan : la table donne les valeurs, sauf plat composé ou étiquette", () => {
+  const a = nature => ({ nom: "Riz blanc, cuit", nature, grammes: 200, kcal: 260, proteines: 5, glucides: 56, lipides: 1 }), t = (n, v) => (assert.equal(v.k, 130), ["Riz blanc, cuit, sans sel ajouté", 155, 3.3, 34, .5]), lit = x => L.lireScan({ plat_visible: true, nom: "Riz", doute: "", aliments: [a(x)] }, t);
+  assert.equal(L.totalScan(lit("aliment").al).k, 310); assert.equal(lit("aliment").al[0].est.k, 260); for (const x of ["plat", "valeurs_donnees", undefined]) assert.equal(L.totalScan(lit(x).al).k, 260); assert.equal(L.totalScan(L.lireScan({ plat_visible: true, nom: "Riz", doute: "", aliments: [a("aliment")] }, () => null).al).k, 260);
+});
+test("Santé : tous les formats de date de l'iPhone", () => {
+  const v = Date.UTC(2026, 11, 30, 8, 12) / 60000; for (const t of ["2026-12-30T08:12:00+01:00", "30/12/2026 08:12", "30/12/2026, 08:12:45", "30 déc. 2026 à 08:12", "30 décembre 2026 à 08:12", "30 déc. 2026, 08:12", "Dec 30, 2026 at 8:12\u202fAM", "30 Dec 2026 at 08:12"]) assert.equal(L.minutes(t), v, t);
+  assert.equal(L.minutes("Dec 30, 2026 at 12:05 AM"), Date.UTC(2026, 11, 30, 0, 5) / 60000); assert.equal(L.minutes("1er août 2026 à 20:10"), Date.UTC(2026, 7, 1, 20, 10) / 60000); assert.equal(L.minutes("3 févr. 2027 à 07:00"), Date.UTC(2027, 1, 3, 7) / 60000); assert.equal(L.minutes("15 juil. 2027 à 07:00"), Date.UTC(2027, 6, 15, 7) / 60000); assert.equal(L.minutes("30 déc. 2026"), Date.UTC(2026, 11, 30) / 60000); for (const t of ["", "hier", "45/45/2026"]) assert.equal(L.minutes(t), null, t);
+});
+test("Santé : pas par jour, groupés ou non, premier jour coupé ignoré", () => {
+  assert.deepEqual(L.lireSante("pas ; 28 déc. 2026 à 17:00 ; 200\npas ; 29 déc. 2026 à 00:00 ; 9 120 pas\npas ; 30 déc. 2026 à 08:00 ; 1200\npas ; 30 déc. 2026 à 09:00 ; 300").pas, { "2026-12-29": 9120, "2026-12-30": 1500 });
+  assert.deepEqual(L.lireSante("pas;2026-12-30T00:00:00+01:00;8123.0").pas, { "2026-12-30": 8123 }); for (const t of ["", null, "En attente", "\n;;\n"]) assert.deepEqual(L.lireSante(t), { pas: {}, nuits: {}, illisible: "" });
+  assert.match(L.lireSante("pas ; Date de début ; Valeur").illisible, /Date de début/);
+});
+test("Santé : nuit au jour du réveil, sans double ni éveil", () => {
+  const n = t => L.lireSante(t).nuits, k = "2026-12-30";
+  assert.deepEqual(n("dodo ; 29 déc. 2026 à 23:00 ; 30 déc. 2026 à 07:00 ; Au lit\ndodo ; 29 déc. 2026 à 23:20 ; 30 déc. 2026 à 03:00 ; Sommeil profond\ndodo ; 30 déc. 2026 à 03:00 ; 30 déc. 2026 à 03:30 ; Éveillé\ndodo ; 30 déc. 2026 à 03:30 ; 30 déc. 2026 à 06:40 ; Endormi\ndodo ; 29 déc. 2026 à 23:30 ; 30 déc. 2026 à 02:00 ; Endormi"), { [k]: { min: 410, lit: false } });
+  assert.deepEqual(n("dodo ; 30 déc. 2026 à 00:10 ; 30 déc. 2026 à 07:10 ; Au lit"), { [k]: { min: 420, lit: true } });
+  assert.deepEqual(n("dodo ; 28 déc. 2026 à 23:00 ; 29 déc. 2026 à 06:00 ; Asleep\ndodo ; 29 déc. 2026 à 22:00 ; 29 déc. 2026 à 23:50 ; Core\ndodo ; 29 déc. 2026 à 23:50 ; 30 déc. 2026 à 05:00 ; REM"), { [k]: { min: 420, lit: false } });
+  const S = L.neuf(); S.jours[k] = { poids: 80, pas: 10 }; L.noterSante(S, { pas: { [k]: 5000 }, nuits: { [k]: { min: 425, lit: false } } }); assert.deepEqual(S.jours[k], { poids: 80, pas: 5000, nuit: { min: 425, lit: false } }); assert.equal(L.heures(425), "7 h 05");
 });
