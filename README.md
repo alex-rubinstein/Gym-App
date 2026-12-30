@@ -23,6 +23,13 @@ Appli de musculation à installer sur téléphone. Site statique, sans dépendan
 - `npm run e2e` : parcours complet, demande Playwright
 - `npm run version-appli` : à lancer avant chaque mise en ligne, sinon les téléphones ne voient pas la mise à jour
 
+## Mise en ligne
+
+GitHub Pages publie la branche `gh-pages` : https://alex-rubinstein.github.io/Gym-App/
+
+1. `npm run version-appli`, puis `npm test`
+2. Commit sur `main` et `git push origin main main:gh-pages`
+
 ## Prochaines étapes
 
 Compte en ligne et envoi automatique des pas, scan photo des plats, code-barres, davantage de recettes.
