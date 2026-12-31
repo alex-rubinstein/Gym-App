@@ -35,7 +35,7 @@ function vBienvenue() {
 const NUIT = 420, quand = t => { const d = new Date(t), k = L.cle(d); return (k == auj() ? "" : court(k) + " à ") + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
 function cSante(D) {
   const e = sante.lire(), n = D.nuit;
-  return `<div class="card" style="margin-top:14px"><div class="row"><h3>Pas</h3><b>${D.pas == null ? "–" : D.pas.toLocaleString("fr-FR")} <small>/ ${S.buts.pas.toLocaleString("fr-FR")}</small></b></div><div style="margin:8px 0 16px">${barre(D.pas || 0, S.buts.pas)}</div><div class="row"><h3>Sommeil</h3><b>${n ? L.heures(n.min) : "–"} <small>${n?.lit ? "au lit" : "/ 7 h"}</small></b></div><div style="margin-top:8px">${barre(n?.min || 0, NUIT)}</div>${e.souci || !e.recu ? `<div class="row" style="margin-top:12px"><small>${h(e.souci || "Rien reçu de Santé pour l'instant.")}</small><button data-a="tab" data-k="regl">Voir</button></div>` : Date.now() - new Date(e.recu) > 864e5 ? `<p style="margin-top:12px"><small>Dernier envoi : ${quand(e.recu)}</small></p>` : ""}</div>`;
+  return `<div class="card" style="margin-top:14px"><div class="row"><h3>Pas</h3><b>${D.pas == null ? "–" : D.pas.toLocaleString("fr-FR")} <small>/ ${S.buts.pas.toLocaleString("fr-FR")}</small></b></div><div style="margin:8px 0 16px">${barre(D.pas || 0, S.buts.pas)}</div><div class="row"><h3>Sommeil</h3><b>${n ? L.heures(n.min) : "–"} <small>${n?.lit ? "au lit" : "/ 7 h"}</small></b></div><div style="margin-top:8px">${barre(n?.min || 0, NUIT)}</div>${e.souci || !e.recu ? `<div class="row" style="margin-top:12px"><small>${h(e.souci || "Rien reçu de Santé pour l'instant.")}</small><button data-a="voir-sante">Voir</button></div>` : Date.now() - new Date(e.recu) > 864e5 ? `<p style="margin-top:12px"><small>Dernier envoi : ${quand(e.recu)}</small></p>` : ""}</div>`;
 }
 function vJour() {
   const pl = S.plan[S.prog], dj = L.date(U.date).getDay(), k = pl[dj], s = S.ses[k], lun = L.lundi(L.date(U.date)), futur = U.date > auj(), fait = S.hist.filter(x => x.date == U.date), r = S.run;
@@ -48,7 +48,7 @@ function vJour() {
   <div class="week">${SEM.map((j, i) => { const kd = plus(lun, i), ok = S.hist.some(x => x.date == kd); return `<button data-a="jour" data-k="${kd}" aria-pressed="${kd == U.date}" class="${ok ? "fait" : ""}" aria-label="${J[j]}${ok ? ", séance faite" : ""}"><b>${J[j].slice(0, 3)}</b>${ok ? "Fait" : pl[j] ? h(S.ses[pl[j]].court) : "Repos"}</button>`; }).join("")}</div>
   ${vieux ? `<div class="card" style="margin-top:14px"><div class="row"><span>Pense à sauvegarder tes données.</span><button data-a="exporter">Sauvegarder</button></div></div>` : ""}
   ${sante.lire().cle ? futur ? "" : cSante(D) : futur ? `<p class="note">Le suivi du jour s'ouvrira ce jour-là.</p>` : `${dateNav()}
-  <div class="card"><div class="row"><div><h3>Pas</h3><small>Objectif ${S.buts.pas.toLocaleString("fr-FR")}</small></div><button data-a="tab" data-k="regl">Automatiser</button><input class="nb" style="width:92px" id="pas" inputmode="numeric" placeholder="0" aria-label="Nombre de pas" value="${D.pas ?? ""}"></div><div style="margin-top:12px" id="pas-b">${barre(D.pas || 0, S.buts.pas)}</div></div>
+  <div class="card"><div class="row"><div><h3>Pas</h3><small>Objectif ${S.buts.pas.toLocaleString("fr-FR")}</small></div><button data-a="voir-sante">Automatiser</button><input class="nb" style="width:92px" id="pas" inputmode="numeric" placeholder="0" aria-label="Nombre de pas" value="${D.pas ?? ""}"></div><div style="margin-top:12px" id="pas-b">${barre(D.pas || 0, S.buts.pas)}</div></div>
   <div class="card"><label class="row"><span><h3>Sommeil</h3><small>7 h ou plus</small></span><input type="checkbox" data-h="dodo" ${D.dodo ? "checked" : ""}></label></div>`}`;
 }
 const ecart = (p, b) => !b ? "Fixe un objectif dans les réglages" : !p ? `Objectif ${f(b)} kg` : Math.abs(p - b) < .05 ? "Objectif atteint" : `Objectif ${f(b)} kg, encore ${f(Math.abs(p - b))} kg`;
@@ -132,7 +132,7 @@ function vRegl() {
   return `<div class="head"><div class="row"><h1>Réglages</h1><button data-a="tab" data-k="jour">Fermer</button></div></div><h2>Objectifs</h2><div class="card list">${c("poids", "Poids visé (kg)")}${c("pas", "Pas par jour")}${c("kcal", "Calories")}${c("p", "Protéines (g)")}${c("g", "Glucides (g)")}${c("l", "Lipides (g)")}${c("repos", "Repos entre séries (s)")}</div>
   <h2>Scan des plats</h2><div class="card"><div class="row"><span>${scan.lireCle() ? "Clé enregistrée sur ce téléphone" : "Aucune clé pour l'instant"}</span>${scan.lireCle() ? `<button data-a="x-cle">Retirer</button>` : `<button data-a="cle">Ajouter</button>`}</div></div>
   <h2>Sauvegarde</h2><div class="card"><p>Tes séances et tes repas sont seulement sur ce téléphone. Garde une copie dans Fichiers ou iCloud.</p><p><small>${S.sauve ? "Dernière copie : " + court(L.cle(new Date(S.sauve))) : "Aucune copie pour l'instant."}</small></p><div class="duo" style="margin:14px 0 0"><button class="go" data-a="exporter">Sauvegarder</button><button data-a="importer">Restaurer</button></div></div>
-  <h2>Pas et sommeil</h2>${rSante()}`;
+  <h2 id="r-sante">Pas et sommeil</h2>${rSante()}`;
 }
 // ---- Affichage ----
 function show(haut) {
@@ -193,7 +193,7 @@ const A = {
   pause() { dlg.close(); U.enSeance = false; return true; }, jeter() { dlg.close(); S.run = null; U.enSeance = false; return true; }, finir() { dlg.close(); terminer(); return true; }, fermer() { U.bilan = null; U.date = auj(); return true; },
   po(k, j) { const a = L.poids(S).at(-1)?.y ?? S.buts.poids ?? 70; jour(auj()).poids = Math.max(1, Math.round(a * 10 + j) / 10); },
   // Santé
-  sante() { fSante(); return false; }, relever() { relever(true); return false; }, "x-sante"() { sante.oublier(); dire("Déconnecté. Pense à supprimer la clé sur GitHub."); },
+  "voir-sante"() { U.tab = "regl"; U.edit = null; show(true); $("r-sante").scrollIntoView(); return false; }, sante() { fSante(); return false; }, relever() { relever(true); return false; }, "x-sante"() { sante.oublier(); dire("Déconnecté. Pense à supprimer la clé sur GitHub."); },
   async "sante-ok"() { const c = $("g-c").value.trim(); if (!c) return $("g-c").focus(), false; const t = T = {}; ouvrir(`<h3>Connecter Santé</h3>${attente2("Vérification de la clé…")}${fin}`); try { await sante.connecter(c); if (T == t) dlg.close(); await relever(); U.tab = "regl"; show(); } catch (e) { if (T == t && dlg.open) fSante(e.message, c); } return false; },
   async copier(k) { try { await navigator.clipboard.writeText(k == "modele" ? sante.MODELE : k == "url" ? sante.FICHE : "Bearer " + sante.lire().cle); dire("Copié."); } catch { dire("La copie a été refusée. Réessaie."); } return false; },
   // séance

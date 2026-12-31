@@ -63,3 +63,6 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 0;border
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.attend i{animation:none;width:100%;opacity:.5}}
 .al{background:none;padding:0;text-align:start;font-weight:600;line-height:1.35;overflow-wrap:anywhere}.al small{display:block;font-weight:400;line-height:1.35}.row>.al{flex:1}
 .etapes li{padding-left:4px}.etapes li+li{margin-top:14px}.etapes code{display:block;background:var(--up);border-radius:10px;padding:8px 12px;margin:8px 0;font:600 14px/1.4 ui-monospace,monospace}.etapes button{display:block;margin-top:8px}
+/* iOS lance l'appli installée trop courte, avec une bande vide en bas. Une page haute de 100vh la fait grandir : github.com/LivingSparks10/ios-pwa-status-bar-gap */
+@media (display-mode:standalone),(display-mode:fullscreen){html,body{min-height:100vh}}
+#r-sante{scroll-margin-top:calc(16px + var(--top))}
