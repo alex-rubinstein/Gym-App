@@ -5,7 +5,7 @@ const H = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 3
 const copie = o => JSON.parse(JSON.stringify(o));
 export const neuf = () => ({
   v: VERSION_DONNEES, pret: false, prog: "pp", plan: copie(SEMAINES), ses: copie(SEANCES), perso: {}, regl: {},
-  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, jours: {}, hist: [], fav: [], run: null, sauve: null,
+  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, profil: { sexe: null, cm: null, ne: null, moins: 300 }, jours: {}, hist: [], fav: [], run: null, sauve: null,
 });
 export const ex = (S, id) => S.perso[id] || EX[id];
 export const tous = S => ({ ...EX, ...S.perso });
@@ -65,7 +65,7 @@ export function importer(texte) {
   let d; try { d = JSON.parse(texte); } catch { throw new Error("Ce fichier n'est pas une sauvegarde de l'appli."); }
   if (!objet(d) || !objet(d.jours) || !Array.isArray(d.hist) || !objet(d.ses)) throw new Error("Ce fichier n'est pas une sauvegarde de l'appli.");
   if (d.v > VERSION_DONNEES) throw new Error("Cette sauvegarde vient d'une version plus récente. Mets d'abord l'appli à jour.");
-  const b = neuf(), r = { ...b, ...d, v: VERSION_DONNEES, buts: { ...b.buts, ...d.buts }, plan: { ...b.plan, ...d.plan }, ses: { ...b.ses, ...d.ses } };
+  const b = neuf(), r = { ...b, ...d, v: VERSION_DONNEES, buts: { ...b.buts, ...d.buts }, profil: { ...b.profil, ...d.profil }, plan: { ...b.plan, ...d.plan }, ses: { ...b.ses, ...d.ses } };
   for (const id in r.perso) { const e = r.perso[id]; if (!objet(e) || typeof e.n != "string" || !["machine", "halteres", "corps"].includes(e.t) || !Array.isArray(e.kg) || !Array.isArray(e.c)) delete r.perso[id]; }
   for (const h of r.hist) if (!objet(h) || !/^\d{4}-\d\d-\d\d$/.test(h.date) || !Array.isArray(h.x) || h.x.some(x => x.sets ? !x.sets.every(s => num(s.kg) && num(s.r)) : !num(x.min))) throw new Error("L'historique de ce fichier est abîmé.");
   const ok = i => !!ex(r, i);
@@ -115,5 +115,26 @@ export function lireSante(texte) {
   const l = Object.keys(pas).sort(); return { pas: Object.fromEntries((l.length > 1 ? l.slice(1) : l).filter(k => pas[k] <= 200000).map(k => [k, pas[k]])), illisible: illisible.slice(0, 120) };
 }
 export function noterSante(S, d) { for (const k in d.pas) (S.jours[k] ||= {}).pas = d.pas[k]; }
-// Dépense de la marche en plus du repos : environ 0,5 kcal par kg et par km (équation de l'ACSM), pas de 75 cm. Pesée du jour ou la plus proche avant.
-export function kcalPas(S, k) { const p = poids(S), kg = (p.findLast(x => x.d <= k) || p[0])?.y, n = S.jours[k]?.pas; return kg && n ? Math.round(n * .00075 * .5 * kg) : null; }
+
+// ---- Dépense et calories du jour
+// Pesée du jour, sinon la dernière avant, sinon la première.
+const pesee = (S, k) => { const p = poids(S); return (p.findLast(x => x.d <= k) || p[0])?.y; };
+// Marche, en plus du repos : environ 0,5 kcal par kg et par km (équation de l'ACSM), pas de 75 cm.
+export function kcalPas(S, k) { const kg = pesee(S, k), n = S.jours[k]?.pas; return kg && n ? Math.round(n * .00075 * .5 * kg) : 0; }
+// Séances, en plus du repos. Une série avec sa récupération : 0,085 kcal par kg (Lytle 2019 et Compendium 2024 concordent).
+// Jambes × 1,6 (squat et soulevé de terre : 5 MET au lieu de 3,5), poids du corps × 0,8 (3 MET).
+export function kcalSeance(S, k) {
+  const kg = pesee(S, k), par = x => { const e = ex(S, x.id); return !e ? 0 : x.sets ? x.sets.length * .085 * (e.g == "Jambes" ? 1.6 : e.t == "corps" ? .8 : 1) : e.o?.find(o => o[0] == x.min)?.[2] || 0; };
+  return kg ? Math.round(kg * S.hist.filter(h => h.date == k).reduce((t, h) => t + h.x.reduce((a, x) => a + par(x), 0), 0)) : 0;
+}
+export function manque(S, k) {
+  const { sexe, cm, ne } = S.profil, age = +k.slice(0, 4) - ne, l = [];
+  if (sexe != "h" && sexe != "f") l.push("ton sexe"); if (!(cm >= 120 && cm <= 230)) l.push("ta taille"); if (!(ne && age >= 18 && age <= 100)) l.push("ton année de naissance"); if (!pesee(S, k)) l.push("ton poids"); return l;
+}
+// Repos : équation de Mifflin-St Jeor, × 1,2 pour la vie courante sans marche. Le total à manger ne descend jamais sous le repos seul.
+export function budget(S, k) {
+  const { kcal, p, g, l } = S.buts; if (manque(S, k).length) return { k: kcal, p, g, l, calcul: null };
+  const { sexe, cm, ne, moins } = S.profil, mb = 10 * pesee(S, k) + 6.25 * cm - 5 * (k.slice(0, 4) - ne) + (sexe == "h" ? 5 : -161);
+  const base = Math.round(mb * 1.2), marche = kcalPas(S, k), seance = kcalSeance(S, k), voulu = base + marche + seance - moins, total = Math.max(Math.round(mb), voulu);
+  return { k: total, p, g: Math.max(0, Math.round((total - 4 * p - 9 * l) / 4)), l, calcul: { base, marche, seance, moins, plancher: total > voulu } };
+}

@@ -4,7 +4,7 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 
 ## Règles de conception
 
-- Chaque information se saisit et se lit à un seul endroit : séance et pas dans Séance ; exercices et semaine dans Programme ; calories, protéines et recettes dans Nutrition ; charges, poids et historique dans Progrès.
+- Chaque information se saisit et se lit à un seul endroit : séance du jour dans Séance ; exercices et semaine dans Programme ; calories, protéines, pas et recettes dans Nutrition ; charges, poids et historique dans Progrès.
 - 3 séries de 8 à 12 reps (15 pour les abdos). Toutes les séries au maximum : un cran de plus la fois suivante. Pour la traction assistée, un cran d'aide en moins.
 - Les objectifs se changent dans les réglages. Le poids n'est jamais écrit dans le code.
 
@@ -38,9 +38,17 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 
 - Une page web ne peut pas lire Santé. Un raccourci iPhone lit les pas, puis remplace le texte de la fiche n° 1 du dépôt privé `Gym` (`PATCH`). L'appli lit cette fiche à l'ouverture.
 - Texte envoyé : `PAS`, les dates, `=`, les valeurs. Une partie `DODO` est ignorée. Ce qui n'est pas compris est montré dans les réglages.
-- Calories de la marche, en plus du repos : pas × 0,75 m × 0,5 kcal par kg et par km. C'est une estimation. Elle ne s'ajoute pas à l'objectif de calories.
 - La clé GitHub n'ouvre que les fiches de ce dépôt privé. Elle est dans le stockage du navigateur (`ma-seance-sante`) et dans le raccourci, jamais dans ce dépôt ni dans les sauvegardes.
 - Santé est illisible quand l'iPhone est verrouillé : le raccourci se déclenche donc à l'ouverture d'une appli.
+
+## Calories du jour
+
+- À manger = repos et vie courante + marche + séance − déficit. Il manque une donnée : l'objectif fixe des réglages est utilisé.
+- Repos : équation de Mifflin-St Jeor, × 1,2. Marche, en plus du repos : pas × 0,75 m × 0,5 kcal par kg et par km.
+- Séance, en plus du repos : 0,085 kcal par kg et par série, récupération comprise. × 1,6 pour les jambes, × 0,8 au poids du corps. Pour 80 kg et une vingtaine de séries de 8 à 12 reps, l'équation de Lytle et al. (2019, https://pubmed.ncbi.nlm.nih.gov/30768553/) et les 3,5 MET du Compendium 2024 donnent tous deux environ 150 kcal. L'effort sans oxygène et l'après-séance ne sont pas comptés : l'estimation est plutôt basse.
+- Cardio, en plus du repos : équations de l'ACSM selon la vitesse et la pente du programme, 6,8 MET pour le vélo.
+- Le total ne descend jamais sous la dépense au repos. Les protéines et les lipides restent fixes, les glucides prennent le reste.
+- C'est une estimation : un tapis de course peut compter à la fois en pas et en séance. Le poids dans Progrès dit si le déficit est réel.
 
 ## Commandes
 

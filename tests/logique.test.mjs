@@ -63,6 +63,13 @@ test("Santé : vrai envoi du raccourci, sommeil ignoré, premier jour coupé ign
   assert.equal(L.lireSante("PAS\n30 Dec 2026\n=\n1\n2").illisible, "1 dates pour 2 valeurs"); assert.match(L.lireSante("PAS\n[Start Date]\n=\n[Value]").illisible, /Start Date/);
   const S = L.neuf(); S.jours["2026-12-30"] = { poids: 80, pas: 10 }; L.noterSante(S, { pas: { "2026-12-30": 5000 } }); assert.deepEqual(S.jours["2026-12-30"], { poids: 80, pas: 5000 });
 });
-test("calories de la marche : selon les pas et la pesée en cours", () => {
-  const S = L.neuf(), k = "2026-12-30"; S.jours[k] = { pas: 10000 }; assert.equal(L.kcalPas(S, k), null); S.jours["2026-12-31"] = { poids: 80 }; assert.equal(L.kcalPas(S, k), 300); S.jours["2026-12-01"] = { poids: 100 }; assert.equal(L.kcalPas(S, k), 375); assert.equal(L.kcalPas(S, "2026-12-31"), null);
+test("calories du jour : objectif fixe sans profil, sinon dépense moins déficit", () => {
+  const S = L.neuf(), k = "2026-12-30"; S.jours[k] = { pas: 10000 }; assert.equal(L.kcalPas(S, k), 0); assert.deepEqual(L.budget(S, k), { k: 2278, p: 131, g: 273, l: 73, calcul: null }); assert.equal(L.manque(S, k).length, 4);
+  S.jours["2026-12-31"] = { poids: 80 }; assert.equal(L.kcalPas(S, k), 300); S.jours["2026-12-01"] = { poids: 100 }; assert.equal(L.kcalPas(S, k), 375); delete S.jours["2026-12-01"];
+  S.profil = { sexe: "h", cm: 180, ne: 1996, moins: 300 }; const trois = [1, 2, 3].map(() => ({ kg: 10, r: 10 })); S.hist = [{ date: k, min: 600, x: [{ id: "lat", sets: trois }, { id: "squat", sets: trois }, { id: "rev", sets: trois }, { id: "walk", min: 20 }] }]; assert.equal(L.kcalSeance(S, k), 250); // 20,4 + 32,64 + 16,32 + 180,8
+  // 800 + 1125 - 150 + 5 = 1780
+  assert.deepEqual(L.budget(S, k), { k: 2386, p: 131, g: 301, l: 73, calcul: { base: 2136, marche: 300, seance: 250, moins: 300, plancher: false } });
+  assert.equal(L.budget({ ...S, profil: { ...S.profil, sexe: "f" } }, k).calcul.base, 1937);
+  S.hist = []; S.jours[k].pas = 0; S.profil.moins = 1000; const b = L.budget(S, k); assert.equal(b.k, 1780); assert.equal(b.calcul.plancher, true);
+  S.profil.ne = 2015; assert.deepEqual(L.manque(S, k), ["ton année de naissance"]); assert.deepEqual(L.importer(JSON.stringify({ ...S, profil: undefined })).profil, L.neuf().profil);
 });
