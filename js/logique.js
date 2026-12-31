@@ -1,5 +1,5 @@
 // Calculs purs, sans écran ni stockage. Testés dans tests/logique.test.mjs.
-import { EX, SEANCES, SEMAINES, ING, RECETTES } from "./donnees.js";
+import { EX, SEANCES, SEMAINES, PROGRAMMES, ZONES, SUPERSETS, ING, RECETTES } from "./donnees.js";
 export const VERSION_DONNEES = 1;
 const H = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40], P = [1.1, 3.4, 5.7, 7.9, 10.2, 12.5, 14.7, 17], M = [5, 7, 9, 11, 14, 16, 18, 20, 23, 27, 32, 36, 41, 45, 50, 54, 59, 64, 68, 73, 77, 82, 86, 91];
 const copie = o => JSON.parse(JSON.stringify(o));
@@ -40,13 +40,27 @@ export function prepare(S, id, v = 0) {
 }
 export const lancer = (S, k, maintenant) => ({ k, i: 0, repos: 0, debut: maintenant, x: S.ses[k].x.map(id => element(S, id)) });
 export function element(S, id) { const v = S.regl[id]?.v || 0, e = ex(S, id); return { id, v, cur: 0, done: false, o: e.t == "cardio" ? Math.min(S.regl[id]?.o ?? (id == "walk" ? 1 : 0), e.o.length - 1) : 0, ...prepare(S, id, v) }; }
+// Mini-séance : 3 exercices de la zone, d'abord ceux déjà faits ou au programme. Bras : biceps et triceps en superset, puis un biceps.
+export function mini(S, z) {
+  const connus = new Set([...PROGRAMMES[S.prog].flatMap(k => S.ses[k].x), ...S.hist.flatMap(h => h.x.map(x => x.id))]), rang = i => (connus.has(i) ? 0 : 2) + (SUPERSETS.full.includes(i) ? 0 : 1);
+  const [a, b] = ZONES[z].slice(1).map(g => Object.keys(tous(S)).filter(i => ex(S, i).g == g).sort((i, j) => rang(i) - rang(j)));
+  return b ? [a[0], b[0], a[1]] : a.slice(0, 3);
+}
+export const lancerMini = (S, z, maintenant) => { const x = mini(S, z); return { k: "mini", n: "Mini-séance " + ZONES[z][0].toLowerCase(), paire: ZONES[z][2] ? x.slice(0, 2) : null, i: 0, repos: 0, debut: maintenant, x: x.map(id => element(S, id)) }; };
+// Zones, la moins travaillée de la semaine d'abord. Celles qui ont au moins 2 exercices prévus le lendemain passent après.
+export function zones(S, k) {
+  const l = lundi(date(k)), d = date(k); d.setDate(d.getDate() + 1); const prevu = S.ses[S.plan[S.prog][d.getDay()]]?.x || [];
+  const n = g => S.hist.filter(h => h.date >= l && h.date <= k).reduce((t, h) => t + h.x.reduce((a, x) => a + (x.sets && ex(S, x.id)?.g == g ? x.sets.length : 0), 0), 0);
+  return Object.entries(ZONES).map(([z, [nom, ...gs]]) => ({ z, nom, series: gs.map(g => [g, n(g)]), min: duree(S, mini(S, z)), demain: prevu.filter(i => gs.includes(ex(S, i)?.g)).length > 1 }))
+    .sort((a, b) => a.demain - b.demain || Math.min(...a.series.map(s => s[1])) - Math.min(...b.series.map(s => s[1])));
+}
 export const fini = (S, o) => ex(S, o.id).t == "cardio" ? o.done : o.sets.length > 0 && o.sets.every(s => s.ok);
 export function bilan(S, run, jour, maintenant) {
   const x = run.x.flatMap(o => {
     const e = ex(S, o.id); if (e.t == "cardio") return o.done ? [{ id: o.id, min: e.o[o.o][0] }] : [];
     const sets = o.sets.filter(s => s.ok).map(s => ({ kg: s.kg || 0, r: s.r })); return sets.length ? [{ id: o.id, v: o.v || 0, sets }] : [];
   });
-  return x.length ? { id: maintenant, date: cle(jour), k: run.k, n: S.ses[run.k]?.n || "Séance", min: Math.max(1, Math.round((maintenant - run.debut) / 60000)), x } : null;
+  return x.length ? { id: maintenant, date: cle(jour), k: run.k, n: run.n || S.ses[run.k]?.n || "Séance", min: Math.max(1, Math.round((maintenant - run.debut) / 60000)), x } : null;
 }
 export const volume = (S, h) => h.x.reduce((t, x) => { const e = ex(S, x.id); return t + (!x.sets || !e || e.assist ? 0 : x.sets.reduce((a, s) => a + s.kg * s.r, 0) * (e.t == "halteres" ? 2 : 1)); }, 0);
 export const duree = (S, ids) => ids.reduce((a, i) => { const e = ex(S, i); return a + (e.t == "cardio" ? e.o[element(S, i).o][0] : e.kg.length * 3); }, 0);

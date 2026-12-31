@@ -47,6 +47,8 @@ export const SEANCES = {
 export const PROGRAMMES = { fb: ["full", "cardio"], pp: ["push1", "pull1", "push2", "pull2", "bonus"] };
 export const SEMAINES = { fb: { 1: "full", 3: "full", 5: "full", 6: "cardio" }, pp: { 2: "push1", 3: "pull1", 5: "push2", 6: "bonus", 0: "pull2" } };
 // Enchaînés sans repos quand ils se suivent dans la séance.
+// Mini-séances, quand il y a peu de temps
+export const ZONES = { bras: ["Bras", "Biceps", "Triceps"], pecs: ["Pecs", "Pecs"], dos: ["Dos", "Dos"], epaules: ["Épaules", "Épaules"], jambes: ["Jambes", "Jambes"], abdos: ["Abdos", "Abdos"] };
 export const SUPERSETS = { full: ["hammer", "tri"] };
 
 // Pour 100 g : kcal, protéines, glucides, lipides, couleur. Valeurs moyennes, arrondies.
