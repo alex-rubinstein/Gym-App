@@ -115,16 +115,17 @@ function rSante() {
   const bilan = [e.pas ? `pas sur ${e.pas} jour${e.pas > 1 ? "s" : ""}` : "aucun pas", e.nuits ? `sommeil sur ${e.nuits} nuit${e.nuits > 1 ? "s" : ""}` : "aucun sommeil"].join(", ");
   return `<div class="card"><p>${e.souci ? h(e.souci) : e.recu ? `Dernier envoi : ${quand(e.recu)}` : "Connecté. En attente du raccourci."}</p>${e.recu ? `<small>Reçu : ${bilan}.</small>` : ""}${e.recu && !(e.pas && e.nuits) ? `<p><small>L'iPhone doit être déverrouillé quand le raccourci tourne.</small></p>` : ""}${e.illisible ? `<p><small>Ligne non comprise : ${h(e.illisible)}</small></p>` : ""}<div class="duo" style="margin:14px 0 0"><button data-a="relever">Actualiser</button><button class="ghost" data-a="x-sante">Déconnecter</button></div></div>
   <details class="card" ${e.recu ? "" : "open"}><summary><h3>Créer le raccourci</h3></summary><ol class="cue etapes">
-  <li>Dans l'app Raccourcis, touche + et nomme-le <b>Ma santé</b></li>
-  <li>Ajoute <b>Rechercher des échantillons de santé</b>. Type : Pas. Filtre : Date de début, dans les derniers, 7 jours. Regrouper par : Jour</li>
-  <li>Ajoute <b>Répéter avec chaque élément</b>. Dedans, ajoute <b>Texte</b> et écris<code>pas ; Date de début ; Valeur</code>Les deux derniers sont des variables : insère « Élément répété », touche-le et choisis le détail</li>
-  <li>Sous « Fin de la répétition », ajoute une deuxième recherche. Type : Sommeil. Filtre : Date de début, dans les derniers, 3 jours. Sans regrouper</li>
-  <li>Ajoute une deuxième répétition avec un texte<code>dodo ; Date de début ; Date de fin ; Valeur</code></li>
-  <li>À la fin, ajoute <b>Obtenir le contenu de l'URL</b> et colle l'adresse. ${copie("Copier l'adresse", "url")}</li>
-  <li>Déplie l'action. Méthode : <b>PATCH</b>. En-têtes : clé <b>Authorization</b>, et colle la valeur. ${copie("Copier la valeur", "cle")}</li>
-  <li>Corps : JSON. Ajoute un champ Texte nommé <b>body</b>. Mets-y les deux « Résultats de la répétition », l'un sous l'autre</li>
-  <li>Lance-le une fois, accepte les autorisations, puis reviens ici et touche Actualiser</li>
-  <li>Onglet Automatisation, touche + puis <b>App</b>. Choisis une appli que tu ouvres tous les jours, « Est ouverte », « Exécuter immédiatement », puis Ma santé</li></ol><p style="margin-top:12px"><small>Les noms changent un peu selon la version d'iOS. La valeur copiée contient ta clé : ne partage pas ce raccourci.</small></p></details>`;
+  <li>App <b>Shortcuts</b> (Raccourcis) : touche +, puis renomme-le <b>Ma sante</b></li>
+  <li>Cherche et ajoute <b>Find Health Samples</b>. Type : <b>Steps</b>. Add Filter : Start Date, is in the last, 7, days. Group By : <b>Day</b></li>
+  <li>Ajoute une deuxième fois <b>Find Health Samples</b>. Type : <b>Sleep</b>. Add Filter : Start Date, is in the last, 3, days. Group By : None</li>
+  <li>Ajoute <b>Text</b> et colle le modèle. ${copie("Copier le modèle", "modele")}</li>
+  <li>Dans ce texte, remplace chaque mot entre crochets par sa variable. Efface le mot, puis « Select Variable » : touche le résultat <b>Steps</b> ou <b>Sleep</b>, touche la bulle bleue et choisis Start Date, End Date ou Value<code>PAS<br>[Steps : Start Date]<br>=<br>[Steps : Value]<br>DODO<br>[Sleep : Start Date]<br>=<br>[Sleep : End Date]<br>=<br>[Sleep : Value]</code></li>
+  <li>Ajoute <b>Get Contents of URL</b> et colle l'adresse. ${copie("Copier l'adresse", "url")}</li>
+  <li>Touche la flèche de cette action. Method : <b>PATCH</b></li>
+  <li>Headers, Add new header. Key : <b>Authorization</b>. Value : colle ta clé. ${copie("Copier la clé", "cle")}</li>
+  <li>Request Body : JSON. Add new field, Text. Key : <b>body</b>. Value : la variable <b>Text</b></li>
+  <li>Lance-le avec ▶, accepte les autorisations, puis reviens ici et touche Actualiser</li>
+  <li>Onglet <b>Automation</b> : touche +, puis <b>App</b>. Choisis une appli que tu ouvres tous les jours, « Is Opened », « Run Immediately », puis Ma sante</li></ol><p style="margin-top:12px"><small>Les noms changent un peu selon la version d'iOS. La valeur copiée contient ta clé : ne partage pas ce raccourci.</small></p></details>`;
 }
 function vRegl() {
   const c = (k, t) => `<label class="row"><span>${t}</span><input class="nb" inputmode="decimal" data-but="${k}" value="${S.buts[k] == null ? "" : f(S.buts[k])}"></label>`;
@@ -194,7 +195,7 @@ const A = {
   // Santé
   sante() { fSante(); return false; }, relever() { relever(true); return false; }, "x-sante"() { sante.oublier(); dire("Déconnecté. Pense à supprimer la clé sur GitHub."); },
   async "sante-ok"() { const c = $("g-c").value.trim(); if (!c) return $("g-c").focus(), false; const t = T = {}; ouvrir(`<h3>Connecter Santé</h3>${attente2("Vérification de la clé…")}${fin}`); try { await sante.connecter(c); if (T == t) dlg.close(); await relever(); U.tab = "regl"; show(); } catch (e) { if (T == t && dlg.open) fSante(e.message, c); } return false; },
-  async copier(k) { try { await navigator.clipboard.writeText(k == "url" ? sante.FICHE : "Bearer " + sante.lire().cle); dire("Copié."); } catch { dire("La copie a été refusée. Réessaie."); } return false; },
+  async copier(k) { try { await navigator.clipboard.writeText(k == "modele" ? sante.MODELE : k == "url" ? sante.FICHE : "Bearer " + sante.lire().cle); dire("Copié."); } catch { dire("La copie a été refusée. Réessaie."); } return false; },
   // séance
   var(k, j, R, o) { o.v = j; re(o.id).v = j; if (!o.sets.some(s => s.ok)) Object.assign(o, L.prepare(S, o.id, j), { cur: 0 }); }, opt(k, j, R, o) { o.o = j; re(o.id).o = j; },
   cran(k, j, R, o) { const c = re(o.id).crans ||= {}; c[o.v] = Math.max(1, Math.min(18, cr(o.id, o.v) + j)); }, set(k, j, R, o) { o.cur = j; },

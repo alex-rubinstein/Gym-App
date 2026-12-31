@@ -105,9 +105,16 @@ export function minutes(t) {
   const h = x.slice(r.index + r[0].length).match(/(\d{1,2})[:h](\d\d)(?::\d\d)?(?:[.,]\d+)? ?(am|pm)?/), H = h ? h[3] ? h[1] % 12 + (h[3] == "pm" ? 12 : 0) : +h[1] : 0;
   return Date.UTC(a, m - 1, j, H, h ? +h[2] : 0) / 60000;
 }
+// Le raccourci envoie des colonnes : un titre (PAS ou DODO), puis les listes séparées par « = ». Elles redeviennent des lignes.
+function enLignes(texte) {
+  const l = String(texte || "").split(/\r?\n/).map(x => x.trim()), sortie = []; let titre = null, cols = [], casse = "";
+  const vider = () => { if (titre && cols.some(c => c.length)) { if (cols.length == (titre == "pas" ? 2 : 3) && cols.every(c => c.length == cols[0].length)) cols[0].forEach((_, i) => sortie.push([titre, ...cols.map(c => c[i])].join(" ; "))); else casse ||= `${titre} : ${cols.map(c => c.length).join(" / ")} valeurs. ${cols.find(c => c.length)[0]}`; } titre = null; };
+  for (const x of l) { const t = nu(x); if (t == "pas" || t == "dodo") { vider(); titre = t; cols = [[]]; } else if (titre && /^=+$/.test(x)) cols.push([]); else if (titre && x && !/^(-{3,}|_generated)/i.test(x)) cols.at(-1).push(x); else if (!titre) sortie.push(x); }
+  vider(); return { lignes: sortie, casse };
+}
 export function lireSante(texte) {
-  const pas = {}, dodo = {}, jourDe = m => new Date(m * 60000).toISOString().slice(0, 10); let illisible = "";
-  for (const ligne of String(texte || "").split(/\r?\n/)) {
+  const pas = {}, dodo = {}, jourDe = m => new Date(m * 60000).toISOString().slice(0, 10); const { lignes, casse } = enLignes(texte); let illisible = casse;
+  for (const ligne of lignes) {
     const c = ligne.split(";").map(x => x.trim()), quoi = nu(c[0]); if (quoi != "pas" && quoi != "dodo") continue;
     const d = minutes(c[1] || "");
     if (quoi == "pas") { const n = lirePas(c[2] || ""); if (d == null || n == null) { illisible ||= ligne; continue; } const k = jourDe(d); pas[k] = (pas[k] || 0) + n; continue; }

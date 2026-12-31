@@ -37,7 +37,7 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 ## Pas et sommeil
 
 - Une page web ne peut pas lire Santé. Un raccourci iPhone lit les pas et le sommeil, puis remplace le texte de la fiche n° 1 du dépôt privé `Gym` (`PATCH`). L'appli lit cette fiche à l'ouverture.
-- Une ligne par mesure : `pas ; début ; valeur` ou `dodo ; début ; fin ; valeur`. Les lignes non comprises sont montrées dans les réglages.
+- Le raccourci envoie des colonnes, séparées par `=` : `PAS` (débuts, valeurs), puis `DODO` (débuts, fins, valeurs). Une ligne par mesure est aussi acceptée : `pas ; début ; valeur` ou `dodo ; début ; fin ; valeur`. Ce qui n'est pas compris est montré dans les réglages.
 - La clé GitHub n'ouvre que les fiches de ce dépôt privé. Elle est dans le stockage du navigateur (`ma-seance-sante`) et dans le raccourci, jamais dans ce dépôt ni dans les sauvegardes.
 - Santé est illisible quand l'iPhone est verrouillé : le raccourci se déclenche donc à l'ouverture d'une appli.
 
