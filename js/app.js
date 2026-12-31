@@ -33,15 +33,22 @@ function vBienvenue() {
   return `<div class="hero">${disque()}<h1>Ma séance</h1><p>Ton poids sert à suivre ta progression. Tu peux le laisser vide.</p></div><div class="card" style="margin-top:16px"><label class="row"><span>Poids actuel (kg)</span><input class="nb" id="b-p" inputmode="decimal"></label><label class="row" style="margin-top:12px"><span>Poids visé (kg)</span><input class="nb" id="b-o" inputmode="decimal"></label></div><div class="pad"><button class="go wide" data-a="pret">C'est parti</button></div><div class="pad"><button class="wide ghost" data-a="importer">J'ai déjà une sauvegarde</button></div>`;
 }
 const quand = t => { const d = new Date(t), k = L.cle(d); return (k == auj() ? "" : court(k) + " à ") + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+// Détail sous la semaine : séance en cours, faite, prévue, ou la prochaine un jour de repos.
+const kilos = l => [...new Set(l.map(x => x.kg))].map(f).join(" / ") + " kg";
+function detail(titre, l) { return `<h2>${h(titre)}</h2><div class="card list">${l.map(([id, droite, plus]) => `<div class="row"><span>${h(E(id).n)}<br><small>${h(E(id).g)}${plus ? ` · <b class="hausse">${plus}</b>` : ""}</small></span><b class="charge">${droite}</b></div>`).join("")}</div>`; }
+const prevus = ids => ids.map(id => { const e = E(id), p = L.element(S, id); return [id, e.t == "cardio" ? e.o[p.o][0] + " min" : e.t == "corps" ? `${p.sets.length} × ${L.seuil(e)}` : p.sets[0].kg == null ? "À trouver" : kilos(p.sets), p.info.type == "monte" ? e.assist ? "un cran d'aide en moins" : "un cran de plus" : ""]; });
+const faits = b => b.x.map(x => [x.id, x.sets ? `${x.sets.length} série${x.sets.length > 1 ? "s" : ""}${E(x.id).t == "corps" ? "" : "<br><small>" + kilos(x.sets) + "</small>"}` : x.min + " min"]);
+const encours = r => r.x.map(o => [o.id, E(o.id).t == "cardio" ? o.done ? "Fait" : "À faire" : `${o.sets.filter(x => x.ok).length} / ${o.sets.length}`]);
 function vJour() {
   const pl = S.plan[S.prog], dj = L.date(U.date).getDay(), k = pl[dj], s = S.ses[k], lun = L.lundi(L.date(U.date)), fait = S.hist.filter(x => x.date == U.date && x.k != "mini"), r = S.run;
   let d = 1; while (d < 8 && !pl[(dj + d) % 7]) d++; const pr = pl[(dj + d) % 7];
   const bas = r ? `<button class="wide" data-a="reprendre">Reprendre ${h(r.n || S.ses[r.k]?.n)}</button>` : s ? `<button class="wide" data-a="start" data-k="${k}">${fait.length ? "Refaire" : "Commencer"} · environ ${L.duree(S, s.x)} min</button>` : pr ? `<button class="wide" data-a="start" data-k="${pr}">Faire ${h(S.ses[pr].n)} maintenant</button>` : "";
   const vieux = S.hist.length > 2 && (!S.sauve || Date.now() - S.sauve > 14 * 864e5);
   return `<div class="hero ${s ? "" : "off"}">${disque(!s)}<button class="gear" data-a="tab" data-k="regl" aria-label="Réglages">${ic("regl")}</button><p>${nomJour(U.date)}</p>
-  ${s ? `<h1>${h(s.n)}</h1><p>${fait.length ? `Faite, ${fait.at(-1).min} min` : h(s.d)}</p><ul>${s.x.map(i => `<li>${h(E(i).n)}</li>`).join("")}</ul>` : `<h1>Repos</h1><p style="margin-bottom:16px">Marche tes ${S.buts.pas.toLocaleString("fr-FR")} pas.${pr ? ` Prochaine séance : ${J[(dj + d) % 7].toLowerCase()}.` : ""}</p>`}${bas}${!r && U.date == auj() ? `<button class="wide court" data-a="mini">Peu de temps ?</button>` : ""}</div>
+  ${s ? `<h1>${h(s.n)}</h1><p style="margin-bottom:16px">${fait.length ? `Faite, ${fait.at(-1).min} min` : h(s.d)}</p>` : `<h1>Repos</h1><p style="margin-bottom:16px">Marche tes ${S.buts.pas.toLocaleString("fr-FR")} pas.</p>`}${bas}${!r && U.date == auj() ? `<button class="wide court" data-a="mini">Peu de temps ?</button>` : ""}</div>
   <div class="week">${SEM.map((j, i) => { const kd = plus(lun, i), ok = S.hist.some(x => x.date == kd && x.k != "mini"); return `<button data-a="jour" data-k="${kd}" aria-pressed="${kd == U.date}" class="${ok ? "fait" : ""}" aria-label="${J[j]}${ok ? ", séance faite" : ""}"><b>${J[j].slice(0, 3)}</b>${ok ? "Fait" : pl[j] ? h(S.ses[pl[j]].court) : "Repos"}</button>`; }).join("")}</div>
-  ${vieux ? `<div class="card" style="margin-top:14px"><div class="row"><span>Pense à sauvegarder tes données.</span><button data-a="exporter">Sauvegarder</button></div></div>` : ""}`;
+  ${vieux ? `<div class="card" style="margin-top:14px"><div class="row"><span>Pense à sauvegarder tes données.</span><button data-a="exporter">Sauvegarder</button></div></div>` : ""}
+  ${r && U.date == auj() ? detail(r.n || S.ses[r.k]?.n || "En cours", encours(r)) : fait.length ? detail(s && fait.at(-1).n == s.n ? "Ce que tu as fait" : fait.at(-1).n, faits(fait.at(-1))) : s ? detail("Au programme", prevus(s.x)) : pr ? detail(`${J[(dj + d) % 7]} : ${S.ses[pr].n}`, prevus(S.ses[pr].x)) : ""}`;
 }
 const ecart = (p, b) => !b ? "Choisis ton poids visé" : !p ? `Objectif ${f(b)} kg` : Math.abs(p - b) < .05 ? "Objectif atteint" : `Objectif ${f(b)} kg, encore ${f(Math.abs(p - b))} kg`;
 
