@@ -20,7 +20,7 @@ a{color:var(--sand)}.row>span{overflow-wrap:anywhere}
 .hero.off{background:var(--sand)}.hero>*{position:relative}.hero .plate{position:absolute;right:-92px;top:calc(var(--top) - 64px);width:270px}
 .hero p{font-weight:600;max-width:64%}.hero h1{margin:6px 0 10px;max-width:74%}
 .hero .wide{background:var(--on);color:var(--ink)}.hero .court{background:none;color:var(--on);margin-top:8px;border:2px solid var(--on);text-align:center}
-.gear{position:absolute!important;right:12px;top:calc(14px + var(--top));width:46px;height:46px;padding:0;background:#07130c;color:var(--ink);display:grid;place-items:center;border-radius:50%}.gear svg{width:24px}
+.gear{position:absolute!important;z-index:1;right:12px;top:calc(14px + var(--top));width:46px;height:46px;padding:0;background:#07130c;color:var(--ink);display:grid;place-items:center;border-radius:50%}.gear svg{width:24px}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 16px 0}
 .week button{padding:8px 0;font-size:13px;line-height:1.35;background:var(--card);font-weight:600;color:var(--dim)}.week b{display:block;font-size:14px;color:var(--ink)}
 .week [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--green)}.week .fait{background:#0e3a24;color:var(--ink)}
@@ -66,4 +66,8 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 0;border
 @media (display-mode:standalone),(display-mode:fullscreen){html,body{min-height:100vh}}
 #r-cal,#r-sante{scroll-margin-top:calc(16px + var(--top))}
 .calc{margin-top:14px;font-size:15px}.calc .row{margin-top:6px}.calc .row:last-child{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
-.charge{font-size:15px;text-align:end}.charge small{font-weight:400}.hausse{color:var(--green)}
+/* Accueil : le bandeau remplit l'écran, titre et boutons en bas, à portée du pouce. 88px : barre d'onglets et marge. */
+.accueil{--h:100dvh;display:flex;flex-direction:column;min-height:calc(var(--h) - 88px - var(--bot));margin-bottom:-22px}
+@media (display-mode:standalone),(display-mode:fullscreen){.accueil{--h:100vh}}
+.accueil .hero{flex:1;display:flex;flex-direction:column}.accueil .date{margin-bottom:auto;font-size:18px}.accueil .plate{width:460px;right:-150px;top:calc(var(--top) + 4px)}
+.accueil h1{font-size:50px;max-width:none;margin:48px 0 8px}.accueil .hero p{font-size:17px;max-width:none}.accueil .hero p+.wide{margin-top:20px}
