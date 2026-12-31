@@ -26,11 +26,12 @@ export const EX = {
   cross: { n: "Curl croisé", g: "Biceps", t: "halteres", kg: [4, 4, 4], c: ["Garde une bonne amplitude"] },
   squat: { n: "Squat haltère", g: "Jambes", t: "halteres", kg: [null, null, null], c: ["Descends en gardant les talons au sol", "Première fois : cherche une charge où 12 reps sont dures mais propres"] },
   rdl: { n: "Soulevé de terre jambes semi-tendues", g: "Jambes", t: "halteres", kg: [null, null, null], c: ["Recule les hanches, dos plat", "Haltères proches des jambes", "Première fois : commence léger"] },
+  presse: { n: "Presse à cuisses", g: "Jambes", t: "machine", kg: [null, null, null], c: ["Pieds à largeur d'épaules, talons bien posés", "Descends sans décoller le bas du dos", "Ne verrouille pas les genoux en haut", "Première fois : cherche une charge où 12 reps sont dures mais propres"] },
   crunch: { n: "Crunch poulie haute", g: "Abdos", t: "machine", kg: [11, 13, 15], r: 15, c: ["À genoux, coudes collés, pouces sur les tempes", "Contracte le bas d'abord, puis enroule les épaules", "Tiens 1 seconde en bas, jambes immobiles", "Fessiers contractés"] },
   rev: { n: "Crunch inversé incliné", g: "Abdos", t: "corps", kg: [0, 0, 0], r: 15, c: ["Enroule bien le dos et le bassin, sans le lancer vers le haut", "Tends les jambes pour durcir"] },
   obl: { n: "Obliques à la poulie", g: "Abdos", t: "poulie", kg: [3.4, 3.4, 3.4], r: 15, v: [["Debout", 17, "d", 78, 0]], c: ["Main au milieu du torse tout le long", "Jambe éloignée de la poulie pliée", "Suis la main du regard"] },
   hiit: { n: "HIIT sur tapis", g: "Cardio", t: "cardio", o: [[15, "5 tours", 1.59], [19, "7 tours", 2.13]], c: ["5 min d'échauffement à 6 km/h, sans pente", "Puis des tours de 2 min : 1 min à 6 km/h pente 2 %, 1 min à 12 km/h sans pente"] },
-  walk: { n: "Marche inclinée", g: "Cardio", t: "cardio", o: [[20, "6 km/h, pente 6 à 8 %", 2.26], [40, "5,5 km/h, pente 5 à 7 %", 3.81], [60, "5 km/h, pente 4 à 6 %", 4.75]], c: ["20 min quand tu as peu de temps", "40 min : le meilleur compromis", "60 min pour accumuler du volume"] },
+  walk: { n: "Marche inclinée", g: "Cardio", t: "cardio", o: [[20, "6 km/h, pente 6 à 8 %", 2.26], [40, "5,5 km/h, pente 5 à 7 %", 3.81], [60, "5 km/h, pente 4 à 6 %", 4.75], [30, "5,5 km/h, pente 5 à 7 %", 2.86]], c: ["20 min quand tu as peu de temps", "40 min : le meilleur compromis", "60 min pour accumuler du volume"] },
   velo: { n: "Vélo", g: "Cardio", t: "cardio", o: [[20, "Rythme soutenu", 1.93], [30, "Rythme régulier", 2.9]], c: ["20 à 30 min, en remplacement du HIIT si tu préfères"] },
 };
 
@@ -47,8 +48,8 @@ export const SEANCES = {
 export const PROGRAMMES = { fb: ["full", "cardio"], pp: ["push1", "pull1", "push2", "pull2", "bonus"] };
 export const SEMAINES = { fb: { 1: "full", 3: "full", 5: "full", 6: "cardio" }, pp: { 2: "push1", 3: "pull1", 5: "push2", 6: "bonus", 0: "pull2" } };
 // Enchaînés sans repos quand ils se suivent dans la séance.
-// Mini-séances, quand il y a peu de temps
-export const ZONES = { bras: ["Bras", "Biceps", "Triceps"], pecs: ["Pecs", "Pecs"], dos: ["Dos", "Dos"], epaules: ["Épaules", "Épaules"], jambes: ["Jambes", "Jambes"], abdos: ["Abdos", "Abdos"] };
+// Mini-séances, quand il y a peu de temps : un muscle à la fois, ou du cardio
+export const ZONES = { biceps: "Biceps", triceps: "Triceps", pecs: "Pecs", dos: "Dos", epaules: "Épaules", jambes: "Jambes", abdos: "Abdos", cardio: "Cardio" };
 export const SUPERSETS = { full: ["hammer", "tri"] };
 
 // Pour 100 g : kcal, protéines, glucides, lipides, couleur. Valeurs moyennes, arrondies.

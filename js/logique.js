@@ -1,5 +1,5 @@
 // Calculs purs, sans écran ni stockage. Testés dans tests/logique.test.mjs.
-import { EX, SEANCES, SEMAINES, PROGRAMMES, ZONES, SUPERSETS, ING, RECETTES } from "./donnees.js";
+import { EX, SEANCES, SEMAINES, PROGRAMMES, ZONES, ING, RECETTES } from "./donnees.js";
 export const VERSION_DONNEES = 1;
 const H = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40], P = [1.1, 3.4, 5.7, 7.9, 10.2, 12.5, 14.7, 17], M = [5, 7, 9, 11, 14, 16, 18, 20, 23, 27, 32, 36, 41, 45, 50, 54, 59, 64, 68, 73, 77, 82, 86, 91];
 const copie = o => JSON.parse(JSON.stringify(o));
@@ -40,19 +40,20 @@ export function prepare(S, id, v = 0) {
 }
 export const lancer = (S, k, maintenant) => ({ k, i: 0, repos: 0, debut: maintenant, x: S.ses[k].x.map(id => element(S, id)) });
 export function element(S, id) { const v = S.regl[id]?.v || 0, e = ex(S, id); return { id, v, cur: 0, done: false, o: e.t == "cardio" ? Math.min(S.regl[id]?.o ?? (id == "walk" ? 1 : 0), e.o.length - 1) : 0, ...prepare(S, id, v) }; }
-// Mini-séance : 3 exercices de la zone, d'abord ceux déjà faits ou au programme. Bras : biceps et triceps en superset, puis un biceps.
+// Mini-séance d'environ 30 min : 3 exercices du muscle, d'abord ceux déjà faits ou au programme. Cardio : 30 min de marche inclinée.
 export function mini(S, z) {
-  const connus = new Set([...PROGRAMMES[S.prog].flatMap(k => S.ses[k].x), ...S.hist.flatMap(h => h.x.map(x => x.id))]), rang = i => (connus.has(i) ? 0 : 2) + (SUPERSETS.full.includes(i) ? 0 : 1);
-  const [a, b] = ZONES[z].slice(1).map(g => Object.keys(tous(S)).filter(i => ex(S, i).g == g).sort((i, j) => rang(i) - rang(j)));
-  return b ? [a[0], b[0], a[1]] : a.slice(0, 3);
+  if (z == "cardio") return ["walk"]; const connus = new Set([...PROGRAMMES[S.prog].flatMap(k => S.ses[k].x), ...S.hist.flatMap(h => h.x.map(x => x.id))]);
+  return Object.keys(tous(S)).filter(i => ex(S, i).g == ZONES[z]).sort((i, j) => connus.has(j) - connus.has(i)).slice(0, 3);
 }
-export const lancerMini = (S, z, maintenant) => { const x = mini(S, z); return { k: "mini", n: "Mini-séance " + ZONES[z][0].toLowerCase(), paire: ZONES[z][2] ? x.slice(0, 2) : null, i: 0, repos: 0, debut: maintenant, x: x.map(id => element(S, id)) }; };
-// Zones, la moins travaillée de la semaine d'abord. Celles qui ont au moins 2 exercices prévus le lendemain passent après.
+export function lancerMini(S, z, maintenant) {
+  const x = mini(S, z).map(id => element(S, id)); if (z == "cardio") x[0].o = ex(S, "walk").o.findIndex(o => o[0] == 30);
+  return { k: "mini", n: "Mini-séance " + ZONES[z].toLowerCase(), i: 0, repos: 0, debut: maintenant, x };
+}
+// Muscles, le moins travaillé de la semaine d'abord. Ceux qui ont au moins 2 exercices prévus le lendemain passent après, le cardio reste en dernier.
 export function zones(S, k) {
-  const l = lundi(date(k)), d = date(k); d.setDate(d.getDate() + 1); const prevu = S.ses[S.plan[S.prog][d.getDay()]]?.x || [];
-  const n = g => S.hist.filter(h => h.date >= l && h.date <= k).reduce((t, h) => t + h.x.reduce((a, x) => a + (x.sets && ex(S, x.id)?.g == g ? x.sets.length : 0), 0), 0);
-  return Object.entries(ZONES).map(([z, [nom, ...gs]]) => ({ z, nom, series: gs.map(g => [g, n(g)]), min: duree(S, mini(S, z)), demain: prevu.filter(i => gs.includes(ex(S, i)?.g)).length > 1 }))
-    .sort((a, b) => a.demain - b.demain || Math.min(...a.series.map(s => s[1])) - Math.min(...b.series.map(s => s[1])));
+  const l = lundi(date(k)), d = date(k); d.setDate(d.getDate() + 1); const prevu = S.ses[S.plan[S.prog][d.getDay()]]?.x || [], sem = S.hist.filter(h => h.date >= l && h.date <= k).flatMap(h => h.x);
+  return Object.entries(ZONES).map(([z, nom]) => { const c = z == "cardio"; return { z, nom, fait: sem.filter(x => ex(S, x.id)?.g == nom).reduce((a, x) => a + (c ? x.min || 0 : x.sets?.length || 0), 0), demain: !c && prevu.filter(i => ex(S, i)?.g == nom).length > 1 }; })
+    .sort((a, b) => (a.z == "cardio") - (b.z == "cardio") || a.demain - b.demain || a.fait - b.fait);
 }
 export const fini = (S, o) => ex(S, o.id).t == "cardio" ? o.done : o.sets.length > 0 && o.sets.every(s => s.ok);
 export function bilan(S, run, jour, maintenant) {

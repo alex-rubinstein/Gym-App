@@ -71,3 +71,4 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 0;border
 @media (display-mode:standalone),(display-mode:fullscreen){.accueil{--h:100vh}}
 .accueil .hero{flex:1;display:flex;flex-direction:column}.accueil .date{margin-bottom:auto;font-size:18px}.accueil .plate{width:460px;right:-150px;top:calc(var(--top) + 4px)}
 .accueil h1{font-size:50px;max-width:none;margin:48px 0 8px}.accueil .hero p{font-size:17px;max-width:none}.accueil .hero p+.wide{margin-top:20px}
+.muscles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.muscles button{text-align:start;line-height:1.35;padding:12px 14px;font-size:17px}.muscles small{font-weight:400}

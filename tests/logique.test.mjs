@@ -95,12 +95,14 @@ test("ajustement au poids réel : bon sens, borné, et rien sans données suffis
   assert.equal(L.ajustement(simule(4000), k), 300); assert.equal(L.ajustement(simule(2400, { jours: 10 }), k), null); assert.equal(L.ajustement(simule(2400, { noter: i => i % 2 }), k), null); assert.equal(L.ajustement(simule(2400, { peser: i => i % 7 == 0 }), k), null); assert.equal(L.ajustement(L.neuf(), k), null);
   const S = simule(2400); assert.equal(L.ajustement(S, "2026-12-28"), L.ajustement(S, "2027-01-03")); assert.equal(L.budget(S, k).calcul.ajuste, L.ajustement(S, k));
 });
-test("mini-séance : exercices connus, superset des bras, zones triées", () => {
+test("mini-séance : un muscle à la fois, exercices connus d'abord, cardio", () => {
   const S = L.neuf(), k = "2026-12-31"; // jeudi. Vendredi : push 2
-  assert.deepEqual(L.mini(S, "bras").slice(0, 2), ["hammer", "tri"]); assert.equal(L.ex(S, L.mini(S, "bras")[2]).g, "Biceps"); assert.deepEqual(L.mini(S, "jambes"), ["squat", "rdl"]); assert.equal(L.mini(S, "abdos").length, 3);
-  S.prog = "fb"; assert.deepEqual(L.mini(S, "epaules")[0], "lat"); S.hist = [{ id: 1, date: "2026-12-29", k: "full", x: [{ id: "rearp", v: 0, sets: [{ kg: 5, r: 10 }] }] }]; assert.deepEqual(L.mini(S, "epaules").slice(0, 2).sort(), ["lat", "rearp"]); S.prog = "pp";
+  assert.deepEqual(L.mini(S, "biceps").sort(), ["cross", "curl", "hammer"]); assert.equal(L.mini(S, "triceps")[0], "tri"); assert.deepEqual(L.mini(S, "jambes"), ["squat", "rdl", "presse"]);
+  for (const z of L.zones(S, k)) { if (z.z != "cardio") assert.ok(L.duree(S, L.mini(S, z.z)) == 27 && L.mini(S, z.z).every(i => L.ex(S, i).g == z.nom) && L.mini(S, z.z).length == 3); }
+  S.prog = "fb"; assert.equal(L.mini(S, "epaules")[0], "lat"); S.hist = [{ id: 1, date: "2026-12-29", k: "full", x: [{ id: "rearp", v: 0, sets: [{ kg: 5, r: 10 }] }] }]; assert.deepEqual(L.mini(S, "epaules").slice(0, 2), ["lat", "rearp"]); S.prog = "pp";
   S.hist = [{ id: 1, date: "2026-12-29", k: "push1", x: [{ id: "tri", sets: [{ kg: 14, r: 10 }, { kg: 14, r: 10 }] }] }, { id: 2, date: "2026-12-20", k: "push1", x: [{ id: "squat", sets: [{ kg: 14, r: 10 }] }] }, { id: 3, date: "2026-12-30", k: "pull1", x: [{ id: "row", sets: [{ kg: 14, r: 10 }] }, { id: "hiit", min: 15 }] }];
-  const z = L.zones(S, k); assert.deepEqual(z.at(-1), { z: "pecs", nom: "Pecs", series: [["Pecs", 0]], min: 27, demain: true }); assert.deepEqual(z.find(x => x.z == "bras").series, [["Biceps", 0], ["Triceps", 2]]); assert.equal(z.at(-2).z, "dos"); assert.deepEqual(z.find(x => x.z == "jambes").series, [["Jambes", 0]]);
-  const r = L.lancerMini(S, "bras", 1000); assert.deepEqual(r.paire, ["hammer", "tri"]); assert.equal(L.lancerMini(S, "pecs", 1).paire, null); r.x[0].sets[0].ok = true; const b = L.bilan(S, r, new Date(2026, 11, 31), 61000); assert.equal(b.n, "Mini-séance bras"); assert.equal(b.k, "mini"); assert.equal(b.x.length, 1);
-  S.run = r; assert.equal(L.importer(JSON.stringify(S)).run.n, "Mini-séance bras");
+  const z = L.zones(S, k); assert.deepEqual(z.at(-1), { z: "cardio", nom: "Cardio", fait: 15, demain: false }); assert.deepEqual(z.at(-2), { z: "pecs", nom: "Pecs", fait: 0, demain: true }); assert.deepEqual(z.slice(-4, -2).map(x => [x.z, x.fait]), [["dos", 1], ["triceps", 2]]);
+  const r = L.lancerMini(S, "biceps", 1000); r.x[0].sets[0].ok = true; const b = L.bilan(S, r, new Date(2026, 11, 31), 61000); assert.equal(b.n, "Mini-séance biceps"); assert.equal(b.k, "mini"); assert.equal(b.x.length, 1);
+  const c = L.lancerMini(S, "cardio", 1000); c.x[0].done = true; S.jours[k] = { poids: 80 }; S.hist = [L.bilan(S, c, new Date(2026, 11, 31), 61000)]; assert.deepEqual(S.hist[0].x, [{ id: "walk", min: 30 }]); assert.equal(L.kcalSeance(S, k), 229); assert.equal(L.element(S, "walk").o, 1);
+  S.run = r; assert.equal(L.importer(JSON.stringify(S)).run.n, "Mini-séance biceps");
 });

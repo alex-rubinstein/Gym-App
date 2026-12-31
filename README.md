@@ -6,7 +6,7 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 
 - Chaque information se saisit et se lit à un seul endroit : séance du jour dans Séance ; exercices et semaine dans Programme ; calories, protéines, pas et recettes dans Nutrition ; charges, poids et historique dans Progrès.
 - 3 séries de 8 à 12 reps (15 pour les abdos). Toutes les séries au maximum : un cran de plus la fois suivante. Pour la traction assistée, un cran d'aide en moins.
-- « Peu de temps ? » lance 2 ou 3 exercices d'une zone. Les séries comptent dans les progrès et les calories, mais la séance prévue n'est pas cochée (`k: "mini"` dans l'historique).
+- « Peu de temps ? » lance 3 exercices d'un seul muscle, ou 30 min de cardio. Les séries comptent dans les progrès et les calories, mais la séance prévue n'est pas cochée (`k: "mini"` dans l'historique).
 - Le poids visé et le rythme se changent dans Progrès, les autres objectifs dans les réglages. Le poids n'est jamais écrit dans le code.
 
 ## Fichiers

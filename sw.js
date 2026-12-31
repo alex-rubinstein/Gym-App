@@ -1,5 +1,5 @@
 // VERSION est écrite par outils/version.mjs. À relancer avant chaque mise en ligne.
-const VERSION = "fdbe0408ec";
+const VERSION = "c5c246f0f0";
 const FICHIERS = ["./", "./index.html", "./style.css", "./manifest.webmanifest", "./js/app.js", "./js/logique.js", "./js/donnees.js", "./js/dessins.js", "./js/scan.js", "./js/aliments.js", "./js/ciqual.json", "./js/sante.js", "./js/sdk/anthropic.js", "./polices/archivo.woff2", "./icones/180.png", "./icones/192.png", "./icones/512.png", "./icones/masque.png"];
 const NOM = "ma-seance-" + VERSION;
 self.addEventListener("install", e => e.waitUntil(caches.open(NOM).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: "reload" }))))));
