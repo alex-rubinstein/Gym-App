@@ -1,10 +1,10 @@
 # Ma séance
 
-Appli de musculation à installer sur téléphone. Site statique, sans compilation. Elle marche hors ligne et garde les données sur le téléphone. Seuls le scan des plats et la réception des pas et du sommeil demandent une connexion.
+Appli de musculation à installer sur téléphone. Site statique, sans compilation. Elle marche hors ligne et garde les données sur le téléphone. Seuls le scan des plats et la réception des pas demandent une connexion.
 
 ## Règles de conception
 
-- Chaque information se saisit et se lit à un seul endroit : séance, pas et sommeil dans Séance ; exercices et semaine dans Programme ; calories, protéines et recettes dans Nutrition ; charges, poids et historique dans Progrès.
+- Chaque information se saisit et se lit à un seul endroit : séance et pas dans Séance ; exercices et semaine dans Programme ; calories, protéines et recettes dans Nutrition ; charges, poids et historique dans Progrès.
 - 3 séries de 8 à 12 reps (15 pour les abdos). Toutes les séries au maximum : un cran de plus la fois suivante. Pour la traction assistée, un cran d'aide en moins.
 - Les objectifs se changent dans les réglages. Le poids n'est jamais écrit dans le code.
 
@@ -17,7 +17,7 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 - `js/scan.js` : estimation d'un plat à partir d'une photo
 - `js/aliments.js` : recherche dans la table des aliments
 - `js/ciqual.json` : table des aliments, générée par `outils/ciqual.mjs`
-- `js/sante.js` : pas et sommeil envoyés par le raccourci iPhone
+- `js/sante.js` : pas envoyés par le raccourci iPhone
 - `js/sdk/` : SDK officiel d'Anthropic, généré par `npm run sdk`, à ne pas modifier
 - `sw.js` : fonctionnement hors ligne
 
@@ -34,10 +34,11 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 - Source : Ciqual 2025, Anses, version du 3 novembre 2025, https://doi.org/10.57745/RDMHWY, Licence Ouverte 2.0. L'export utilisé vient d'une copie publique. Calories, protéines, glucides et lipides y sont identiques à ceux d'une deuxième copie, sur les 3 484 aliments. 86 aliments sans valeurs suffisantes sont écartés.
 - L'IA estime le poids de chaque aliment simple, la table donne les valeurs. Si aucun aliment ne correspond clairement, l'estimation de l'IA est gardée. Les plats composés et les étiquettes ne passent pas par la table.
 
-## Pas et sommeil
+## Pas
 
-- Une page web ne peut pas lire Santé. Un raccourci iPhone lit les pas et le sommeil, puis remplace le texte de la fiche n° 1 du dépôt privé `Gym` (`PATCH`). L'appli lit cette fiche à l'ouverture.
-- Le raccourci envoie des colonnes, séparées par `=` : `PAS` (débuts, valeurs), puis `DODO` (débuts, fins, valeurs). Une ligne par mesure est aussi acceptée : `pas ; début ; valeur` ou `dodo ; début ; fin ; valeur`. Ce qui n'est pas compris est montré dans les réglages.
+- Une page web ne peut pas lire Santé. Un raccourci iPhone lit les pas, puis remplace le texte de la fiche n° 1 du dépôt privé `Gym` (`PATCH`). L'appli lit cette fiche à l'ouverture.
+- Texte envoyé : `PAS`, les dates, `=`, les valeurs. Une partie `DODO` est ignorée. Ce qui n'est pas compris est montré dans les réglages.
+- Calories de la marche, en plus du repos : pas × 0,75 m × 0,5 kcal par kg et par km. C'est une estimation. Elle ne s'ajoute pas à l'objectif de calories.
 - La clé GitHub n'ouvre que les fiches de ce dépôt privé. Elle est dans le stockage du navigateur (`ma-seance-sante`) et dans le raccourci, jamais dans ce dépôt ni dans les sauvegardes.
 - Santé est illisible quand l'iPhone est verrouillé : le raccourci se déclenche donc à l'ouverture d'une appli.
 

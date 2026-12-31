@@ -56,21 +56,13 @@ test("Santé : tous les formats de date de l'iPhone", () => {
   const v = Date.UTC(2026, 11, 30, 8, 12) / 60000; for (const t of ["2026-12-30T08:12:00+01:00", "30/12/2026 08:12", "30/12/2026, 08:12:45", "30 déc. 2026 à 08:12", "30 décembre 2026 à 08:12", "30 déc. 2026, 08:12", "Dec 30, 2026 at 8:12\u202fAM", "30 Dec 2026 at 08:12"]) assert.equal(L.minutes(t), v, t);
   assert.equal(L.minutes("Dec 30, 2026 at 12:05 AM"), Date.UTC(2026, 11, 30, 0, 5) / 60000); assert.equal(L.minutes("1er août 2026 à 20:10"), Date.UTC(2026, 7, 1, 20, 10) / 60000); assert.equal(L.minutes("3 févr. 2027 à 07:00"), Date.UTC(2027, 1, 3, 7) / 60000); assert.equal(L.minutes("15 juil. 2027 à 07:00"), Date.UTC(2027, 6, 15, 7) / 60000); assert.equal(L.minutes("30 déc. 2026"), Date.UTC(2026, 11, 30) / 60000); for (const t of ["", "hier", "45/45/2026"]) assert.equal(L.minutes(t), null, t);
 });
-test("Santé : pas par jour, groupés ou non, premier jour coupé ignoré", () => {
-  assert.deepEqual(L.lireSante("pas ; 28 déc. 2026 à 17:00 ; 200\npas ; 29 déc. 2026 à 00:00 ; 9 120 pas\npas ; 30 déc. 2026 à 08:00 ; 1200\npas ; 30 déc. 2026 à 09:00 ; 300").pas, { "2026-12-29": 9120, "2026-12-30": 1500 });
-  assert.deepEqual(L.lireSante("pas;2026-12-30T00:00:00+01:00;8123.0").pas, { "2026-12-30": 8123 }); for (const t of ["", null, "En attente", "\n;;\n"]) assert.deepEqual(L.lireSante(t), { pas: {}, nuits: {}, illisible: "" });
-  assert.match(L.lireSante("pas ; Date de début ; Valeur").illisible, /Date de début/);
+test("Santé : vrai envoi du raccourci, sommeil ignoré, premier jour coupé ignoré", () => {
+  assert.deepEqual(L.lireSante("PAS\n28 Dec 2026 at 01:15\n29 Dec 2026 at 01:56\n30 Dec 2026 at 12:10\n=\n4000\n9,120\n1500\nDODO\n\n=\n\n=\n"), { pas: { "2026-12-29": 9120, "2026-12-30": 1500 }, illisible: "" });
+  assert.deepEqual(L.lireSante("PAS\nDec 30, 2026 at 8:00\u202fAM\nDec 30, 2026 at 9:00\u202fAM\n=\n1200\n300 count\nDODO\n29 Dec 2026 at 23:00\n=\n30 Dec 2026 at 06:00\n=\nCore"), { pas: { "2026-12-30": 1500 }, illisible: "" });
+  for (const t of ["", null, "En attente", "PAS\n\n=\n\nDODO\n\n=\n\n=\n", "PAS\n\n=\n"]) assert.deepEqual(L.lireSante(t), { pas: {}, illisible: "" });
+  assert.equal(L.lireSante("PAS\n30 Dec 2026\n=\n1\n2").illisible, "1 dates pour 2 valeurs"); assert.match(L.lireSante("PAS\n[Start Date]\n=\n[Value]").illisible, /Start Date/);
+  const S = L.neuf(); S.jours["2026-12-30"] = { poids: 80, pas: 10 }; L.noterSante(S, { pas: { "2026-12-30": 5000 } }); assert.deepEqual(S.jours["2026-12-30"], { poids: 80, pas: 5000 });
 });
-test("Santé : nuit au jour du réveil, sans double ni éveil", () => {
-  const n = t => L.lireSante(t).nuits, k = "2026-12-30";
-  assert.deepEqual(n("dodo ; 29 déc. 2026 à 23:00 ; 30 déc. 2026 à 07:00 ; Au lit\ndodo ; 29 déc. 2026 à 23:20 ; 30 déc. 2026 à 03:00 ; Sommeil profond\ndodo ; 30 déc. 2026 à 03:00 ; 30 déc. 2026 à 03:30 ; Éveillé\ndodo ; 30 déc. 2026 à 03:30 ; 30 déc. 2026 à 06:40 ; Endormi\ndodo ; 29 déc. 2026 à 23:30 ; 30 déc. 2026 à 02:00 ; Endormi"), { [k]: { min: 410, lit: false } });
-  assert.deepEqual(n("dodo ; 30 déc. 2026 à 00:10 ; 30 déc. 2026 à 07:10 ; Au lit"), { [k]: { min: 420, lit: true } });
-  assert.deepEqual(n("dodo ; 28 déc. 2026 à 23:00 ; 29 déc. 2026 à 06:00 ; Asleep\ndodo ; 29 déc. 2026 à 22:00 ; 29 déc. 2026 à 23:50 ; Core\ndodo ; 29 déc. 2026 à 23:50 ; 30 déc. 2026 à 05:00 ; REM"), { [k]: { min: 420, lit: false } });
-  const S = L.neuf(); S.jours[k] = { poids: 80, pas: 10 }; L.noterSante(S, { pas: { [k]: 5000 }, nuits: { [k]: { min: 425, lit: false } } }); assert.deepEqual(S.jours[k], { poids: 80, pas: 5000, nuit: { min: 425, lit: false } }); assert.equal(L.heures(425), "7 h 05");
-});
-test("Santé : le modèle en colonnes du raccourci", () => {
-  const t = "PAS\nDec 28, 2026 at 12:00\u202fAM\nDec 29, 2026 at 12:00\u202fAM\nDec 30, 2026 at 12:00\u202fAM\n=\n4000\n9120\n1,500\n\nDODO\nDec 29, 2026 at 11:10\u202fPM\nDec 30, 2026 at 3:00\u202fAM\nDec 30, 2026 at 3:20\u202fAM\n=\nDec 30, 2026 at 3:00\u202fAM\nDec 30, 2026 at 3:20\u202fAM\nDec 30, 2026 at 6:50\u202fAM\n=\nCore\nAwake\nDeep\n";
-  assert.deepEqual(L.lireSante(t), { pas: { "2026-12-29": 9120, "2026-12-30": 1500 }, nuits: { "2026-12-30": { min: 440, lit: false } }, illisible: "" });
-  assert.deepEqual(L.lireSante("PAS\n\n=\n\nDODO\n\n=\n\n=\n"), { pas: {}, nuits: {}, illisible: "" }); // Santé vide ou iPhone verrouillé
-  assert.match(L.lireSante("PAS\nDec 30, 2026\n=\n1\n2\nDODO\n=\n=").illisible, /^pas : 1 \/ 2 valeurs/);
+test("calories de la marche : selon les pas et la pesée en cours", () => {
+  const S = L.neuf(), k = "2026-12-30"; S.jours[k] = { pas: 10000 }; assert.equal(L.kcalPas(S, k), null); S.jours["2026-12-31"] = { poids: 80 }; assert.equal(L.kcalPas(S, k), 300); S.jours["2026-12-01"] = { poids: 100 }; assert.equal(L.kcalPas(S, k), 375); assert.equal(L.kcalPas(S, "2026-12-31"), null);
 });

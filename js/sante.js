@@ -1,7 +1,7 @@
-// Pas et sommeil. Un raccourci iPhone lit Santé et remplace le texte d'une fiche (« issue ») dans un dépôt GitHub privé ; l'appli la lit à l'ouverture.
+// Pas. Un raccourci iPhone lit Santé et remplace le texte d'une fiche (« issue ») dans un dépôt GitHub privé ; l'appli la lit à l'ouverture.
 // La clé GitHub est saisie par l'utilisateur et reste sur le téléphone : jamais dans le code, ni dans la sauvegarde.
-export const FICHE = "https://api.github.com/repos/alex-rubinstein/Gym/issues/1", CLE_GITHUB = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Ma séance", description: "Pas et sommeil", expires_in: "366", issues: "write" });
-export const MODELE = "PAS\n[Steps : Start Date]\n=\n[Steps : Value]\nDODO\n[Sleep : Start Date]\n=\n[Sleep : End Date]\n=\n[Sleep : Value]";
+export const FICHE = "https://api.github.com/repos/alex-rubinstein/Gym/issues/1", CLE_GITHUB = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({ name: "Ma séance", description: "Pas", expires_in: "366", issues: "write" });
+export const MODELE = "PAS\n[Start Date]\n=\n[Value]";
 const CLE = "ma-seance-sante";
 export const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch { return {}; } };
 const ecrire = o => { try { localStorage.setItem(CLE, JSON.stringify(o)); } catch { } };

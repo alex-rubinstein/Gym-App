@@ -93,7 +93,7 @@ export const totalScan = al => Object.fromEntries(["k", "p", "g", "l"].map(c => 
 // Nom d'un repas composé à la main : « Riz blanc, Poulet ».
 export const nomRepas = al => al.map(a => a.n.split(/[,(]/)[0].trim()).join(", ").slice(0, 60) || "Repas";
 
-// ---- Pas et sommeil envoyés par le raccourci iPhone. Une ligne par mesure : « pas ; début ; valeur » ou « dodo ; début ; fin ; valeur ».
+// ---- Pas envoyés par le raccourci iPhone
 const MOIS = ["jan", "fev", "mar", "avr", "mai", "juin", "juil", "aou", "sep", "oct", "nov", "dec"], MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const nu = t => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 // Heure du téléphone telle qu'écrite, en minutes. Accepte ISO, 30/12/2026 08:12, 30 déc. 2026 à 08:12, Dec 30, 2026 at 8:12 AM.
@@ -105,32 +105,15 @@ export function minutes(t) {
   const h = x.slice(r.index + r[0].length).match(/(\d{1,2})[:h](\d\d)(?::\d\d)?(?:[.,]\d+)? ?(am|pm)?/), H = h ? h[3] ? h[1] % 12 + (h[3] == "pm" ? 12 : 0) : +h[1] : 0;
   return Date.UTC(a, m - 1, j, H, h ? +h[2] : 0) / 60000;
 }
-// Le raccourci envoie des colonnes : un titre (PAS ou DODO), puis les listes séparées par « = ». Elles redeviennent des lignes.
-function enLignes(texte) {
-  const l = String(texte || "").split(/\r?\n/).map(x => x.trim()), sortie = []; let titre = null, cols = [], casse = "";
-  const vider = () => { if (titre && cols.some(c => c.length)) { if (cols.length == (titre == "pas" ? 2 : 3) && cols.every(c => c.length == cols[0].length)) cols[0].forEach((_, i) => sortie.push([titre, ...cols.map(c => c[i])].join(" ; "))); else casse ||= `${titre} : ${cols.map(c => c.length).join(" / ")} valeurs. ${cols.find(c => c.length)[0]}`; } titre = null; };
-  for (const x of l) { const t = nu(x); if (t == "pas" || t == "dodo") { vider(); titre = t; cols = [[]]; } else if (titre && /^=+$/.test(x)) cols.push([]); else if (titre && x && !/^(-{3,}|_generated)/i.test(x)) cols.at(-1).push(x); else if (!titre) sortie.push(x); }
-  vider(); return { lignes: sortie, casse };
-}
+// Texte reçu : « PAS », les dates, « = », les valeurs. Une partie « DODO » (premiers raccourcis) est ignorée.
 export function lireSante(texte) {
-  const pas = {}, dodo = {}, jourDe = m => new Date(m * 60000).toISOString().slice(0, 10); const { lignes, casse } = enLignes(texte); let illisible = casse;
-  for (const ligne of lignes) {
-    const c = ligne.split(";").map(x => x.trim()), quoi = nu(c[0]); if (quoi != "pas" && quoi != "dodo") continue;
-    const d = minutes(c[1] || "");
-    if (quoi == "pas") { const n = lirePas(c[2] || ""); if (d == null || n == null) { illisible ||= ligne; continue; } const k = jourDe(d); pas[k] = (pas[k] || 0) + n; continue; }
-    const f = minutes(c[2] || ""), v = nu(c[3] || ""); if (d == null || f == null || f < d || f - d > 1440 || !v) { illisible ||= ligne; continue; }
-    if (/eveil|awake/.test(v)) continue;
-    // Une nuit appartient au jour du réveil ; après 18 h, au lendemain.
-    (dodo[jourDe(f + 360)] ||= []).push([d, f, /\blit\b|in ?bed/.test(v)]);
-  }
+  const cols = [[]], pas = {}; let dedans = false, illisible = "";
+  for (const x of String(texte || "").split(/\r?\n/).map(x => x.trim())) { const t = nu(x); if (t == "pas" || t == "dodo") dedans = t == "pas"; else if (!dedans || !x) continue; else if (/^=+$/.test(x)) cols.push([]); else cols.at(-1).push(x); }
+  const [dates, valeurs = []] = cols; if (dates.length != valeurs.length) return { pas, illisible: `${dates.length} dates pour ${valeurs.length} valeurs` };
+  dates.forEach((x, i) => { const d = minutes(x), n = lirePas(valeurs[i]); if (d == null || n == null) { illisible ||= `${x} ; ${valeurs[i]}`; return; } const k = new Date(d * 60000).toISOString().slice(0, 10); pas[k] = (pas[k] || 0) + n; });
   // Le jour le plus ancien est coupé par la période demandée : il est ignoré.
-  const garde = o => { const l = Object.keys(o).sort(); return l.length > 1 ? l.slice(1) : l; }, nuits = {};
-  for (const k of garde(dodo)) {
-    const dort = dodo[k].filter(x => !x[2]), l = (dort.length ? dort : dodo[k]).sort((x, y) => x[0] - y[0]); let t = 0, fin = -Infinity;
-    for (const [d, f] of l) { t += Math.max(0, f - Math.max(d, fin)); fin = Math.max(fin, f); } // deux applis qui mesurent la même nuit ne comptent pas double
-    if (t && t <= 1440) nuits[k] = { min: t, lit: !dort.length };
-  }
-  return { pas: Object.fromEntries(garde(pas).filter(k => pas[k] <= 200000).map(k => [k, pas[k]])), nuits, illisible: illisible.slice(0, 120) };
+  const l = Object.keys(pas).sort(); return { pas: Object.fromEntries((l.length > 1 ? l.slice(1) : l).filter(k => pas[k] <= 200000).map(k => [k, pas[k]])), illisible: illisible.slice(0, 120) };
 }
-export function noterSante(S, d) { for (const k in d.pas) (S.jours[k] ||= {}).pas = d.pas[k]; for (const k in d.nuits) (S.jours[k] ||= {}).nuit = d.nuits[k]; }
-export const heures = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+export function noterSante(S, d) { for (const k in d.pas) (S.jours[k] ||= {}).pas = d.pas[k]; }
+// Dépense de la marche en plus du repos : environ 0,5 kcal par kg et par km (équation de l'ACSM), pas de 75 cm. Pesée du jour ou la plus proche avant.
+export function kcalPas(S, k) { const p = poids(S), kg = (p.findLast(x => x.d <= k) || p[0])?.y, n = S.jours[k]?.pas; return kg && n ? Math.round(n * .00075 * .5 * kg) : null; }

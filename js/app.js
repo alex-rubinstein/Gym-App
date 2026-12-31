@@ -32,10 +32,11 @@ function vBienvenue() {
   if (ios && !installee && !U.navig) return `<div class="hero">${disque()}<h1>Installe l'appli d'abord</h1><p>Tes données restent dans l'appli installée, pas dans Safari.</p></div><div class="card" style="margin-top:16px"><ol class="cue"><li>Touche le bouton Partager de Safari</li><li>Choisis « Sur l'écran d'accueil »</li><li>Ouvre « Ma séance » depuis son icône</li></ol></div><div class="pad"><button class="wide ghost" data-a="navig">Continuer dans Safari quand même</button></div>`;
   return `<div class="hero">${disque()}<h1>Ma séance</h1><p>Ton poids sert à suivre ta progression. Tu peux le laisser vide.</p></div><div class="card" style="margin-top:16px"><label class="row"><span>Poids actuel (kg)</span><input class="nb" id="b-p" inputmode="decimal"></label><label class="row" style="margin-top:12px"><span>Poids visé (kg)</span><input class="nb" id="b-o" inputmode="decimal"></label></div><div class="pad"><button class="go wide" data-a="pret">C'est parti</button></div><div class="pad"><button class="wide ghost" data-a="importer">J'ai déjà une sauvegarde</button></div>`;
 }
-const NUIT = 420, quand = t => { const d = new Date(t), k = L.cle(d); return (k == auj() ? "" : court(k) + " à ") + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+const quand = t => { const d = new Date(t), k = L.cle(d); return (k == auj() ? "" : court(k) + " à ") + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+const depense = () => { const k = L.kcalPas(S, U.date); return k ? `≈ ${k} kcal dépensées en marchant` : lire(U.date).pas && !L.poids(S).length ? "Note ton poids dans Progrès pour voir les calories" : ""; };
 function cSante(D) {
-  const e = sante.lire(), n = D.nuit;
-  return `<div class="card" style="margin-top:14px"><div class="row"><h3>Pas</h3><b>${D.pas == null ? "–" : D.pas.toLocaleString("fr-FR")} <small>/ ${S.buts.pas.toLocaleString("fr-FR")}</small></b></div><div style="margin:8px 0 16px">${barre(D.pas || 0, S.buts.pas)}</div><div class="row"><h3>Sommeil</h3><b>${n ? L.heures(n.min) : "–"} <small>${n?.lit ? "au lit" : "/ 7 h"}</small></b></div><div style="margin-top:8px">${barre(n?.min || 0, NUIT)}</div>${e.souci || !e.recu ? `<div class="row" style="margin-top:12px"><small>${h(e.souci || "Rien reçu de Santé pour l'instant.")}</small><button data-a="voir-sante">Voir</button></div>` : Date.now() - new Date(e.recu) > 864e5 ? `<p style="margin-top:12px"><small>Dernier envoi : ${quand(e.recu)}</small></p>` : ""}</div>`;
+  const e = sante.lire();
+  return `<div class="card" style="margin-top:14px"><div class="row"><h3>Pas</h3><b>${D.pas == null ? "–" : D.pas.toLocaleString("fr-FR")} <small>/ ${S.buts.pas.toLocaleString("fr-FR")}</small></b></div><div style="margin:8px 0">${barre(D.pas || 0, S.buts.pas)}</div><small>${depense()}</small>${e.souci || !e.recu ? `<div class="row" style="margin-top:12px"><small>${h(e.souci || "Rien reçu de Santé pour l'instant.")}</small><button data-a="voir-sante">Voir</button></div>` : Date.now() - new Date(e.recu) > 864e5 ? `<p><small>Dernier envoi : ${quand(e.recu)}</small></p>` : ""}</div>`;
 }
 function vJour() {
   const pl = S.plan[S.prog], dj = L.date(U.date).getDay(), k = pl[dj], s = S.ses[k], lun = L.lundi(L.date(U.date)), futur = U.date > auj(), fait = S.hist.filter(x => x.date == U.date), r = S.run;
@@ -48,8 +49,7 @@ function vJour() {
   <div class="week">${SEM.map((j, i) => { const kd = plus(lun, i), ok = S.hist.some(x => x.date == kd); return `<button data-a="jour" data-k="${kd}" aria-pressed="${kd == U.date}" class="${ok ? "fait" : ""}" aria-label="${J[j]}${ok ? ", séance faite" : ""}"><b>${J[j].slice(0, 3)}</b>${ok ? "Fait" : pl[j] ? h(S.ses[pl[j]].court) : "Repos"}</button>`; }).join("")}</div>
   ${vieux ? `<div class="card" style="margin-top:14px"><div class="row"><span>Pense à sauvegarder tes données.</span><button data-a="exporter">Sauvegarder</button></div></div>` : ""}
   ${sante.lire().cle ? futur ? "" : cSante(D) : futur ? `<p class="note">Le suivi du jour s'ouvrira ce jour-là.</p>` : `${dateNav()}
-  <div class="card"><div class="row"><div><h3>Pas</h3><small>Objectif ${S.buts.pas.toLocaleString("fr-FR")}</small></div><button data-a="voir-sante">Automatiser</button><input class="nb" style="width:92px" id="pas" inputmode="numeric" placeholder="0" aria-label="Nombre de pas" value="${D.pas ?? ""}"></div><div style="margin-top:12px" id="pas-b">${barre(D.pas || 0, S.buts.pas)}</div></div>
-  <div class="card"><label class="row"><span><h3>Sommeil</h3><small>7 h ou plus</small></span><input type="checkbox" data-h="dodo" ${D.dodo ? "checked" : ""}></label></div>`}`;
+  <div class="card"><div class="row"><div><h3>Pas</h3><small>Objectif ${S.buts.pas.toLocaleString("fr-FR")}</small></div><button data-a="voir-sante">Automatiser</button><input class="nb" style="width:92px" id="pas" inputmode="numeric" placeholder="0" aria-label="Nombre de pas" value="${D.pas ?? ""}"></div><div style="margin-top:12px" id="pas-b">${barre(D.pas || 0, S.buts.pas)}</div><small id="pas-k">${depense()}</small></div>`}`;
 }
 const ecart = (p, b) => !b ? "Fixe un objectif dans les réglages" : !p ? `Objectif ${f(b)} kg` : Math.abs(p - b) < .05 ? "Objectif atteint" : `Objectif ${f(b)} kg, encore ${f(Math.abs(p - b))} kg`;
 
@@ -111,28 +111,26 @@ function vStat() {
 }
 const copie = (t, k) => `<button data-a="copier" data-k="${k}">${t}</button>`;
 function rSante() {
-  const e = sante.lire(); if (!e.cle) return `<div class="card"><p>Un raccourci iPhone peut lire Santé et envoyer tes pas et ton sommeil à l'appli, par ton dépôt GitHub privé.</p><button class="go wide" style="margin-top:14px" data-a="sante">Connecter</button></div>`;
-  const bilan = [e.pas ? `pas sur ${e.pas} jour${e.pas > 1 ? "s" : ""}` : "aucun pas", e.nuits ? `sommeil sur ${e.nuits} nuit${e.nuits > 1 ? "s" : ""}` : "aucun sommeil"].join(", ");
-  return `<div class="card"><p>${e.souci ? h(e.souci) : e.recu ? `Dernier envoi : ${quand(e.recu)}` : "Connecté. En attente du raccourci."}</p>${e.recu ? `<small>Reçu : ${bilan}.</small>` : ""}${e.recu && !(e.pas && e.nuits) ? `<p><small>L'iPhone doit être déverrouillé quand le raccourci tourne.</small></p>` : ""}${e.illisible ? `<p><small>Ligne non comprise : ${h(e.illisible)}</small></p>` : ""}<div class="duo" style="margin:14px 0 0"><button data-a="relever">Actualiser</button><button class="ghost" data-a="x-sante">Déconnecter</button></div></div>
+  const e = sante.lire(); if (!e.cle) return `<div class="card"><p>Un raccourci iPhone peut lire Santé et envoyer tes pas à l'appli, par ton dépôt GitHub privé.</p><button class="go wide" style="margin-top:14px" data-a="sante">Connecter</button></div>`;
+  return `<div class="card"><p>${e.souci ? h(e.souci) : e.recu ? `Dernier envoi : ${quand(e.recu)}` : "Connecté. En attente du raccourci."}</p>${e.recu ? `<small>Reçu : ${e.pas ? `pas sur ${e.pas} jour${e.pas > 1 ? "s" : ""}` : "aucun pas"}.</small>` : ""}${e.recu && !e.pas ? `<p><small>Dans Health, touche ta photo, Apps, Shortcuts, et active Steps. L'iPhone doit aussi être déverrouillé quand le raccourci tourne.</small></p>` : ""}${e.illisible ? `<p><small>Ligne non comprise : ${h(e.illisible)}</small></p>` : ""}<div class="duo" style="margin:14px 0 0"><button data-a="relever">Actualiser</button><button class="ghost" data-a="x-sante">Déconnecter</button></div></div>
   <details class="card" ${e.recu ? "" : "open"}><summary><h3>Créer le raccourci</h3></summary><ol class="cue etapes">
-  <li>App <b>Shortcuts</b> (Raccourcis) : touche +, puis renomme-le <b>Ma sante</b></li>
-  <li>Cherche et ajoute <b>Find Health Samples</b>. Type : <b>Steps</b>. Add Filter : Start Date, is in the last, 7, days. Group By : <b>Day</b></li>
-  <li>Ajoute une deuxième fois <b>Find Health Samples</b>. Type : <b>Sleep</b>. Add Filter : Start Date, is in the last, 3, days. Group By : None</li>
+  <li>App <b>Shortcuts</b> (Raccourcis) : touche +, puis renomme-le <b>Ma Santé</b></li>
+  <li>Cherche et ajoute <b>Find Health Samples</b>. Type : <b>Steps</b>. Add Filter : Start Date, is in the last, 7, days. Group By : <b>Day</b>. Désactive Fill Missing</li>
   <li>Ajoute <b>Text</b> et colle le modèle. ${copie("Copier le modèle", "modele")}</li>
-  <li>Dans ce texte, remplace chaque mot entre crochets par sa variable. Efface le mot, puis « Select Variable » : touche le résultat <b>Steps</b> ou <b>Sleep</b>, touche la bulle bleue et choisis Start Date, End Date ou Value<code>PAS<br>[Steps : Start Date]<br>=<br>[Steps : Value]<br>DODO<br>[Sleep : Start Date]<br>=<br>[Sleep : End Date]<br>=<br>[Sleep : Value]</code></li>
+  <li>Dans ce texte, remplace chaque ligne entre crochets par sa variable. Efface-la, touche « Select Variable », puis <b>Health Samples</b>. Touche la bulle bleue et choisis Start Date ou Value<code>PAS<br>[Start Date]<br>=<br>[Value]</code></li>
   <li>Ajoute <b>Get Contents of URL</b> et colle l'adresse. ${copie("Copier l'adresse", "url")}</li>
   <li>Touche la flèche de cette action. Method : <b>PATCH</b></li>
   <li>Headers, Add new header. Key : <b>Authorization</b>. Value : colle ta clé. ${copie("Copier la clé", "cle")}</li>
   <li>Request Body : JSON. Add new field, Text. Key : <b>body</b>. Value : la variable <b>Text</b></li>
-  <li>Lance-le avec ▶, accepte les autorisations, puis reviens ici et touche Actualiser</li>
-  <li>Onglet <b>Automation</b> : touche +, puis <b>App</b>. Choisis une appli que tu ouvres tous les jours, « Is Opened », « Run Immediately », puis Ma sante</li></ol><p style="margin-top:12px"><small>Les noms changent un peu selon la version d'iOS. La valeur copiée contient ta clé : ne partage pas ce raccourci.</small></p></details>`;
+  <li>Lance-le avec ▶, accepte les autorisations (Steps doit être activé), puis reviens ici et touche Actualiser</li>
+  <li>Onglet <b>Automation</b> : touche +, puis <b>App</b>. Choisis une appli que tu ouvres tous les jours, « Is Opened », « Run Immediately », puis Ma Santé</li></ol><p style="margin-top:12px"><small>Les noms changent un peu selon la version d'iOS. La valeur copiée contient ta clé : ne partage pas ce raccourci.</small></p></details>`;
 }
 function vRegl() {
   const c = (k, t) => `<label class="row"><span>${t}</span><input class="nb" inputmode="decimal" data-but="${k}" value="${S.buts[k] == null ? "" : f(S.buts[k])}"></label>`;
   return `<div class="head"><div class="row"><h1>Réglages</h1><button data-a="tab" data-k="jour">Fermer</button></div></div><h2>Objectifs</h2><div class="card list">${c("poids", "Poids visé (kg)")}${c("pas", "Pas par jour")}${c("kcal", "Calories")}${c("p", "Protéines (g)")}${c("g", "Glucides (g)")}${c("l", "Lipides (g)")}${c("repos", "Repos entre séries (s)")}</div>
   <h2>Scan des plats</h2><div class="card"><div class="row"><span>${scan.lireCle() ? "Clé enregistrée sur ce téléphone" : "Aucune clé pour l'instant"}</span>${scan.lireCle() ? `<button data-a="x-cle">Retirer</button>` : `<button data-a="cle">Ajouter</button>`}</div></div>
   <h2>Sauvegarde</h2><div class="card"><p>Tes séances et tes repas sont seulement sur ce téléphone. Garde une copie dans Fichiers ou iCloud.</p><p><small>${S.sauve ? "Dernière copie : " + court(L.cle(new Date(S.sauve))) : "Aucune copie pour l'instant."}</small></p><div class="duo" style="margin:14px 0 0"><button class="go" data-a="exporter">Sauvegarder</button><button data-a="importer">Restaurer</button></div></div>
-  <h2 id="r-sante">Pas et sommeil</h2>${rSante()}`;
+  <h2 id="r-sante">Pas</h2>${rSante()}`;
 }
 // ---- Affichage ----
 function show(haut) {
@@ -157,7 +155,7 @@ function fRecette() { const r = T.r, m = L.macros(r), q = T.q, x = v => Math.rou
 const fSante = (m, v = "") => ouvrir(`<h3>Connecter Santé</h3><p style="margin:10px 0">Il faut une clé GitHub qui n'ouvre que ton dépôt privé Gym.</p><ol class="cue"><li><a href="${h(sante.CLE_GITHUB)}" target="_blank" rel="noopener">Ouvre la page de création</a>, déjà remplie</li><li>À « Repository access », choisis « Only select repositories », puis <b>Gym</b></li><li>Touche « Generate token » et copie la clé</li></ol><label class="lab"><small>Ta clé</small><input class="txt" id="g-c" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" value="${h(v)}"></label>${erreur(m)}<p style="margin-top:12px"><small>Elle reste sur ce téléphone et dans ton raccourci. Elle expire au bout d'un an.</small></p><button class="opt go" data-a="sante-ok">Vérifier et enregistrer</button>${fin}`);
 let releve = 0; async function relever(force) {
   if (!sante.lire().cle || !force && Date.now() - releve < 30000) return; releve = Date.now();
-  try { const r = await sante.relever(); if (!r) return; const d = L.lireSante(r.texte), pas = Object.keys(d.pas).length, nuits = Object.keys(d.nuits).length; L.noterSante(S, d); garder(); sante.noter({ recu: /^En attente/.test(r.texte) ? null : r.recu, pas, nuits, illisible: d.illisible }); if (force) dire(pas || nuits ? "Santé est à jour." : "Rien de lisible dans le dernier envoi."); } catch (e) { if (force) dire(e.message); }
+  try { const r = await sante.relever(); if (!r) return; const d = L.lireSante(r.texte), pas = Object.keys(d.pas).length; L.noterSante(S, d); garder(); sante.noter({ recu: /^En attente/.test(r.texte) ? null : r.recu, pas, illisible: d.illisible }); if (force) dire(pas ? "Santé est à jour." : "Rien de lisible dans le dernier envoi."); } catch (e) { if (force) dire(e.message); }
   if (!dlg.open && !U.bilan && !(S.run && U.enSeance) && (U.tab == "jour" || force)) show();
 }
 // Scan : clé, photo, attente, résultat. T garde l'image et le résultat, rien n'est enregistré avant « Ajouter ».
@@ -250,8 +248,8 @@ document.addEventListener("click", async ev => {
 document.addEventListener("input", e => {
   const t = e.target, d = t.dataset;
   if (t.id == "al-q") return resultats();
-  if (t.id == "note") re(S.run.x[S.run.i].id).note = t.value; else if (t.id == "kg") { const n = L.nombre(t.value); if (n == null) return; const o = S.run.x[S.run.i]; poser(o, n); } else if (t.id == "pas") { const n = L.lirePas(t.value); if (n == null) delete jour(U.date).pas; else jour(U.date).pas = n; $("pas-b").innerHTML = barre(n || 0, S.buts.pas); }
-  else if (t.id == "poids") { const n = L.nombre(t.value); if (n > 20 && n < 400) jour(auj()).poids = n; else delete jour(auj()).poids; $("c2-t").textContent = ecart(n, S.buts.poids); courbes(); } else if (d.h) jour(U.date)[d.h] = t.checked;
+  if (t.id == "note") re(S.run.x[S.run.i].id).note = t.value; else if (t.id == "kg") { const n = L.nombre(t.value); if (n == null) return; const o = S.run.x[S.run.i]; poser(o, n); } else if (t.id == "pas") { const n = L.lirePas(t.value); if (n == null) delete jour(U.date).pas; else jour(U.date).pas = n; $("pas-b").innerHTML = barre(n || 0, S.buts.pas); $("pas-k").textContent = depense(); }
+  else if (t.id == "poids") { const n = L.nombre(t.value); if (n > 20 && n < 400) jour(auj()).poids = n; else delete jour(auj()).poids; $("c2-t").textContent = ecart(n, S.buts.poids); courbes(); }
   else if (d.scan) { const a = T.r.al[d.scan]; a.q = Math.min(3000, Math.max(0, L.nombre(t.value) || 0)); $("s-k" + d.scan).textContent = sKcal(a); $("s-t").innerHTML = sTotal(); return; }
   else if (d.but) { const n = L.nombre(t.value); if (n) S.buts[d.but] = d.but == "poids" ? n : Math.round(n); else if (d.but == "poids") S.buts.poids = null; else return; } else return; garder();
 });
