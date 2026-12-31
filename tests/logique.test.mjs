@@ -63,13 +63,35 @@ test("Santé : vrai envoi du raccourci, sommeil ignoré, premier jour coupé ign
   assert.equal(L.lireSante("PAS\n30 Dec 2026\n=\n1\n2").illisible, "1 dates pour 2 valeurs"); assert.match(L.lireSante("PAS\n[Start Date]\n=\n[Value]").illisible, /Start Date/);
   const S = L.neuf(); S.jours["2026-12-30"] = { poids: 80, pas: 10 }; L.noterSante(S, { pas: { "2026-12-30": 5000 } }); assert.deepEqual(S.jours["2026-12-30"], { poids: 80, pas: 5000 });
 });
-test("calories du jour : objectif fixe sans profil, sinon dépense moins déficit", () => {
+const adulte = (kg, but, rythme = "regulier") => { const S = L.neuf(); S.profil = { ...S.profil, sexe: "h", cm: 180, ne: 1996, rythme }; S.buts.poids = but; S.jours["2026-12-01"] = { poids: kg }; return S; };
+test("calories du jour : objectif fixe sans profil, réglage à la main, plancher", () => {
   const S = L.neuf(), k = "2026-12-30"; S.jours[k] = { pas: 10000 }; assert.equal(L.kcalPas(S, k), 0); assert.deepEqual(L.budget(S, k), { k: 2278, p: 131, g: 273, l: 73, calcul: null }); assert.equal(L.manque(S, k).length, 4);
-  S.jours["2026-12-31"] = { poids: 80 }; assert.equal(L.kcalPas(S, k), 300); S.jours["2026-12-01"] = { poids: 100 }; assert.equal(L.kcalPas(S, k), 375); delete S.jours["2026-12-01"];
-  S.profil = { sexe: "h", cm: 180, ne: 1996, moins: 300 }; const trois = [1, 2, 3].map(() => ({ kg: 10, r: 10 })); S.hist = [{ date: k, min: 600, x: [{ id: "lat", sets: trois }, { id: "squat", sets: trois }, { id: "rev", sets: trois }, { id: "walk", min: 20 }] }]; assert.equal(L.kcalSeance(S, k), 250); // 20,4 + 32,64 + 16,32 + 180,8
-  // 800 + 1125 - 150 + 5 = 1780
-  assert.deepEqual(L.budget(S, k), { k: 2386, p: 131, g: 301, l: 73, calcul: { base: 2136, marche: 300, seance: 250, moins: 300, plancher: false } });
+  S.jours["2026-12-31"] = { poids: 80 }; assert.equal(L.kcalPas(S, k), 300);
+  S.profil = { sexe: "h", cm: 180, ne: 1996, rythme: "manuel", moins: 300 }; const trois = [1, 2, 3].map(() => ({ kg: 10, r: 10 })); S.hist = [{ date: k, min: 600, x: [{ id: "lat", sets: trois }, { id: "squat", sets: trois }, { id: "rev", sets: trois }, { id: "walk", min: 20 }] }]; assert.equal(L.kcalSeance(S, k), 250); // 20,4 + 32,64 + 16,32 + 180,8
+  assert.deepEqual(L.budget(S, k), { k: 2386, p: 131, g: 301, l: 73, calcul: { base: 2136, marche: 300, seance: 250, ajuste: null, moins: 300, plancher: false } }); // 800 + 1125 - 150 + 5 = 1780
   assert.equal(L.budget({ ...S, profil: { ...S.profil, sexe: "f" } }, k).calcul.base, 1937);
   S.hist = []; S.jours[k].pas = 0; S.profil.moins = 1000; const b = L.budget(S, k); assert.equal(b.k, 1780); assert.equal(b.calcul.plancher, true);
-  S.profil.ne = 2015; assert.deepEqual(L.manque(S, k), ["ton année de naissance"]); assert.deepEqual(L.importer(JSON.stringify({ ...S, profil: undefined })).profil, L.neuf().profil);
+  S.profil.ne = 2015; assert.deepEqual(L.manque(S, k), ["ton année de naissance"]); assert.deepEqual(L.importer(JSON.stringify({ ...S, profil: undefined })).profil, L.neuf().profil); assert.equal(L.importer(JSON.stringify({ ...S, profil: { cm: 180, moins: 300 } })).profil.rythme, "regulier");
+});
+test("programme : le déficit suit l'objectif, le rythme et le poids", () => {
+  const k = "2026-12-01", g = (...a) => L.programme(adulte(...a), k);
+  assert.deepEqual(g(80, 70), { etat: "perte", sem: .4, moins: 440, fin: g(80, 70).fin }); assert.equal(g(80, 70, "doux").moins, 260); assert.equal(g(80, 70, "rapide").moins, 500); assert.equal(g(140, 100, "rapide").moins, 500);
+  assert.ok(g(80, 70).fin < g(80, 68).fin && g(80, 70, "rapide").fin < g(80, 70).fin); assert.match(g(80, 70).fin, /^2027-0[56]/);
+  assert.equal(g(70.6, 70).moins, 330); assert.equal(g(70.3, 70).etat, "atteint"); assert.equal(g(69.8, 70).moins, 0); assert.equal(g(70, 75).moins, -190); assert.equal(g(70, 75).etat, "prise"); assert.equal(g(80, null).etat, "sans");
+  const bas = g(65, 55); assert.equal(bas.etat, "bas"); assert.equal(bas.mini, 60); assert.equal(bas.moins, 0);
+  const A = adulte(80, 70); assert.equal(L.budget(A, k).k, 1780); A.jours[k].pas = 10000; const b = L.budget(A, k); assert.equal(b.p, 152); assert.equal(b.k, 2136 + 300 - 440); assert.ok(Math.abs(4 * b.p + 4 * b.g + 9 * b.l - b.k) <= 8); assert.ok(b.l * 9 / b.k > .2); assert.equal(L.budget(adulte(80, 80), k).p, 128);
+});
+test("poids lissé : une pesée isolée compte peu, une vraie baisse finit par compter", () => {
+  const S = adulte(80, 70); S.jours["2026-12-02"] = { poids: 82 }; assert.ok(Math.abs(L.tendance(S, "2026-12-02") - 80.2) < .001); assert.equal(L.tendance(S, "2026-11-01"), 80); S.jours["2027-02-01"] = { poids: 76 }; assert.ok(L.tendance(S, "2027-02-01") < 76.1); assert.equal(L.tendance(L.neuf(), "2026-12-02"), null);
+});
+// Personne simulée : dépense réelle connue, repas notés, balance bruitée. L'ajustement doit s'en rapprocher.
+const simule = (vrai, { jours = 28, noter = () => 1, peser = () => 1, bruit = .6, graine = 1 } = {}) => {
+  const S = adulte(80, 70); S.jours = {}; let x = graine, kg = 80; const alea = () => (x = x * 16807 % 2147483647) / 2147483647 - .5, d0 = L.date("2026-12-28"); d0.setDate(d0.getDate() - jours);
+  for (let i = 0; i < jours; i++) { const d = new Date(d0); d.setDate(d.getDate() + i); const j = S.jours[L.cle(d)] = {}; if (peser(i)) j.poids = Math.round((kg + (alea() + alea() + alea()) * 2 * bruit) * 10) / 10; if (noter(i)) j.repas = [{ k: 1900, p: 1, g: 1, l: 1 }]; kg += (1900 - vrai) / 7700; } return S;
+};
+test("ajustement au poids réel : bon sens, borné, et rien sans données suffisantes", () => {
+  const k = "2026-12-30", l = v => Array.from({ length: 40 }, (_, g) => L.ajustement(simule(v, { graine: 1000 + g * 7919 }), k)), moy = a => a.reduce((x, y) => x + y, 0) / a.length; // formule : environ 2 130
+  const haut = moy(l(2380)), juste = moy(l(2130)), bas = moy(l(1880)); assert.ok(haut > 120 && haut <= 250, "haut " + haut); assert.ok(Math.abs(juste) < 50, "juste " + juste); assert.ok(bas < -120 && bas >= -250, "bas " + bas);
+  assert.equal(L.ajustement(simule(4000), k), 300); assert.equal(L.ajustement(simule(2400, { jours: 10 }), k), null); assert.equal(L.ajustement(simule(2400, { noter: i => i % 2 }), k), null); assert.equal(L.ajustement(simule(2400, { peser: i => i % 7 == 0 }), k), null); assert.equal(L.ajustement(L.neuf(), k), null);
+  const S = simule(2400); assert.equal(L.ajustement(S, "2026-12-28"), L.ajustement(S, "2027-01-03")); assert.equal(L.budget(S, k).calcul.ajuste, L.ajustement(S, k));
 });

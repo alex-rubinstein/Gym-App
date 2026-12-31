@@ -6,7 +6,7 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 
 - Chaque information se saisit et se lit à un seul endroit : séance du jour dans Séance ; exercices et semaine dans Programme ; calories, protéines, pas et recettes dans Nutrition ; charges, poids et historique dans Progrès.
 - 3 séries de 8 à 12 reps (15 pour les abdos). Toutes les séries au maximum : un cran de plus la fois suivante. Pour la traction assistée, un cran d'aide en moins.
-- Les objectifs se changent dans les réglages. Le poids n'est jamais écrit dans le code.
+- Le poids visé et le rythme se changent dans Progrès, les autres objectifs dans les réglages. Le poids n'est jamais écrit dans le code.
 
 ## Fichiers
 
@@ -43,11 +43,16 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 
 ## Calories du jour
 
-- À manger = repos et vie courante + marche + séance − déficit. Il manque une donnée : l'objectif fixe des réglages est utilisé.
+- À manger = repos et vie courante + marche + séance ± ajustement − déficit. Il manque une donnée : l'objectif fixe des réglages est utilisé.
+- Déficit : calculé à partir du poids visé et du rythme, choisis dans Progrès. 0,3, 0,5 ou 0,7 % du poids par semaine, 7 700 kcal par kg, 500 kcal par jour au plus. Il diminue sur le dernier kilo, puis maintien à 300 g de l'objectif. Prise : moitié moins vite. Pas de déficit pour un objectif sous un IMC de 18,5.
+- Ajustement : calories mangées − variation du poids, sur les 4 semaines avant le lundi, comparées à la formule. Il faut 12 jours de repas complets, 6 pesées sur 12 jours. Plus les pesées sont dispersées, moins il compte. 300 kcal au plus.
+- Le poids utilisé est lissé (10 % par jour), pour ne pas suivre l'eau.
+- Protéines : 1,9 g par kg en perte, 1,6 sinon. Lipides : 30 % des calories hors activité. Le reste en glucides.
+- Sources : Helms 2014 (rythme), Murphy et Koehler 2022 (déficit) et méta-régression sur les protéines en déficit (https://www.researchgate.net/publication/388275792).
 - Repos : équation de Mifflin-St Jeor, × 1,2. Marche, en plus du repos : pas × 0,75 m × 0,5 kcal par kg et par km.
 - Séance, en plus du repos : 0,085 kcal par kg et par série, récupération comprise. × 1,6 pour les jambes, × 0,8 au poids du corps. Pour 80 kg et une vingtaine de séries de 8 à 12 reps, l'équation de Lytle et al. (2019, https://pubmed.ncbi.nlm.nih.gov/30768553/) et les 3,5 MET du Compendium 2024 donnent tous deux environ 150 kcal. L'effort sans oxygène et l'après-séance ne sont pas comptés : l'estimation est plutôt basse.
 - Cardio, en plus du repos : équations de l'ACSM selon la vitesse et la pente du programme, 6,8 MET pour le vélo.
-- Le total ne descend jamais sous la dépense au repos. Les protéines et les lipides restent fixes, les glucides prennent le reste.
+- Le total ne descend jamais sous la dépense au repos. Rythme « Réglé à la main » : déficit, protéines et lipides viennent des réglages.
 - C'est une estimation : un tapis de course peut compter à la fois en pas et en séance. Le poids dans Progrès dit si le déficit est réel.
 
 ## Commandes

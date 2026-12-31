@@ -43,7 +43,7 @@ function vJour() {
   <div class="week">${SEM.map((j, i) => { const kd = plus(lun, i), ok = S.hist.some(x => x.date == kd); return `<button data-a="jour" data-k="${kd}" aria-pressed="${kd == U.date}" class="${ok ? "fait" : ""}" aria-label="${J[j]}${ok ? ", séance faite" : ""}"><b>${J[j].slice(0, 3)}</b>${ok ? "Fait" : pl[j] ? h(S.ses[pl[j]].court) : "Repos"}</button>`; }).join("")}</div>
   ${vieux ? `<div class="card" style="margin-top:14px"><div class="row"><span>Pense à sauvegarder tes données.</span><button data-a="exporter">Sauvegarder</button></div></div>` : ""}`;
 }
-const ecart = (p, b) => !b ? "Fixe un objectif dans les réglages" : !p ? `Objectif ${f(b)} kg` : Math.abs(p - b) < .05 ? "Objectif atteint" : `Objectif ${f(b)} kg, encore ${f(Math.abs(p - b))} kg`;
+const ecart = (p, b) => !b ? "Choisis ton poids visé" : !p ? `Objectif ${f(b)} kg` : Math.abs(p - b) < .05 ? "Objectif atteint" : `Objectif ${f(b)} kg, encore ${f(Math.abs(p - b))} kg`;
 
 // ---- Séance en cours ----
 const cr = (id, v) => S.regl[id]?.crans?.[v] ?? E(id).v[v][1];
@@ -80,10 +80,12 @@ function vProg() {
 const plat = r => { let a = 0; const t = Object.values(r.i).reduce((x, y) => x + y, 0); return `<div class="plat" aria-hidden="true" style="background:conic-gradient(${Object.entries(r.i).map(([i, g]) => { const d = a; a += g / t * 100; return `${ING[i][5]} ${d}% ${a}%`; }).join(",")})"></div>`; };
 const VIANDE = ["poulet", "boeuf", "saumon", "thon", "sardine"], FILTRES = { tout: ["Toutes", () => 1], vite: ["12 min ou moins", r => r.min <= 12], vege: ["Végétarien", r => !VIANDE.some(v => v in r.i)], prot: ["40 g de protéines", r => L.macros(r).p >= 40] };
 const kc = n => n.toLocaleString("fr-FR") + " kcal";
+const signe = n => (n < 0 ? "− " : "+ ") + kc(Math.abs(n));
+const liste2 = m => m.length > 1 ? m.slice(0, -1).join(", ") + " et " + m.at(-1) : m[0];
 function calcul() {
-  const c = L.budget(S, U.date).calcul; if (!c) { const m = L.manque(S, U.date), p = m.length == 1 && m[0] == "ton poids"; return `<div class="row" style="margin-top:12px"><small>Pour que tes pas comptent dans tes calories, il manque ${m.length > 1 ? m.slice(0, -1).join(", ") + " et " + m.at(-1) : m[0]}.</small><button data-a="${p ? "tab" : "voir-cal"}" ${p ? 'data-k="stat"' : ""}>Compléter</button></div>`; }
+  const c = L.budget(S, U.date).calcul; if (!c) { const m = L.manque(S, U.date), p = m.length == 1 && m[0] == "ton poids"; return `<div class="row" style="margin-top:12px"><small>Pour que tes pas comptent dans tes calories, il manque ${liste2(m)}.</small><button data-a="${p ? "tab" : "voir-cal"}" ${p ? 'data-k="stat"' : ""}>Compléter</button></div>`; }
   const li = (t, n) => `<div class="row"><span>${t}</span><b>${n}</b></div>`;
-  return `<div class="calc">${li("Repos et vie courante", kc(c.base))}${li("Marche", "+ " + kc(c.marche))}${c.seance ? li("Séance", "+ " + kc(c.seance)) : ""}${li("Déficit", "− " + kc(c.moins))}${li("À manger", kc(L.budget(S, U.date).k))}</div>${c.plancher ? `<small>Limité à ce que ton corps dépense au repos.</small>` : ""}`;
+  return `<div class="calc">${li("Repos et vie courante", kc(c.base))}${li("Marche", "+ " + kc(c.marche))}${c.seance ? li("Séance", "+ " + kc(c.seance)) : ""}${c.ajuste ? li("Ajusté à ton poids réel", signe(c.ajuste)) : ""}${c.moins ? li(c.moins > 0 ? "Déficit" : "Surplus", signe(-c.moins)) : ""}${li("À manger", kc(L.budget(S, U.date).k))}</div>${c.plancher ? `<small>Limité à ce que ton corps dépense au repos.</small>` : ""}`;
 }
 function cDepense() {
   const D = lire(U.date), e = sante.lire(), but = S.buts.pas.toLocaleString("fr-FR");
@@ -101,6 +103,12 @@ function vNutri() {
 const MOM = ["Petit-déjeuner", "Déjeuner", "Collation", "Dîner"], moment = () => { const x = new Date().getHours(); return MOM[x < 11 ? 0 : x < 15 ? 1 : x < 18 ? 2 : 3]; };
 const momSel = (v = moment()) => `<label class="lab"><small>Moment</small><select id="mom">${MOM.map(m => `<option ${m == v ? "selected" : ""}>${m}</option>`).join("")}</select></label>`;
 // ---- Progrès ----
+const dateLongue = k => L.date(k).toLocaleDateString("fr-FR", { day: "numeric", month: "long", ...(k.slice(0, 4) != auj().slice(0, 4) && { year: "numeric" }) });
+function programme() {
+  const m = L.manque(S, auj()); if (m.length) return m.length == 1 && m[0] == "ton poids" ? `<small>Note ton poids pour calculer tes calories.</small>` : `<div class="row"><small>Pour adapter tes calories à cet objectif, il manque ${liste2(m)}.</small><button data-a="voir-cal">Compléter</button></div>`;
+  const g = L.programme(S, auj()), t = { manuel: "Déficit et macros réglés à la main, dans les réglages.", sans: "Sans poids visé, tes calories restent en maintien.", bas: `Cet objectif est trop bas pour ta taille : vise ${g.mini} kg ou plus. En attendant, tes calories restent en maintien.`, atteint: "Objectif atteint : tes calories passent en maintien. Change ton poids visé pour continuer." }[g.etat] || `Environ ${f(Math.round(g.sem * 10) / 10)} kg par semaine, avec ${kc(Math.abs(g.moins))} de ${g.moins > 0 ? "déficit" : "surplus"} par jour. ${f(S.buts.poids)} kg vers le ${dateLongue(g.fin)}.`;
+  return `<p>${t}</p>${L.ajustement(S, auj()) == null ? `<p><small>Après 2 semaines de repas notés et de pesées régulières, le calcul se corrige chaque lundi selon ton poids réel.</small></p>` : ""}`;
+}
 function vStat() {
   const lun = L.lundi(new Date()), sem = S.hist.filter(x => x.date >= lun), G = {};
   for (const x of sem) for (const y of x.x) if (y.sets) G[E(y.id).g] = (G[E(y.id).g] || 0) + y.sets.length;
@@ -110,6 +118,7 @@ function vStat() {
   return `<div class="head"><h1>Progrès</h1></div>${sem.length ? `<h2>Séries par muscle cette semaine</h2><div class="card" style="padding-top:4px">${Object.entries(G).sort((x, y) => y[1] - x[1]).map(([g, n]) => `<div class="row" style="margin-top:12px"><span style="flex:none;width:76px">${h(g)}</span><div style="flex:1">${barre(n, max)}</div><b style="font-size:15px;width:64px;text-align:end">${n} série${n > 1 ? "s" : ""}</b></div>`).join("")}</div>` : ""}
   <h2>${a ? "Ton aide la plus basse" : "Ta charge la plus lourde"}</h2><div class="card">${c.length ? `<select id="pick" aria-label="Exercice">${ids.map(i => `<option value="${i}" ${i == U.pick ? "selected" : ""}>${h(E(i).n)}</option>`).join("")}</select><p style="margin:16px 0 4px"><span class="big" style="font-size:34px">${f(c.at(-1).y)} kg</span> <small id="c1-t">${c.length > 1 ? `${c.at(-1).y >= c[0].y ? "+" : "−"}${f(Math.abs(c.at(-1).y - c[0].y))} kg depuis le ${court(c[0].d)}` : "Première séance"}</small></p>${c.length > 1 ? graphe("c1", c) : ""}` : "Ta courbe commence à ta première séance."}</div>
   <h2>Poids</h2><div class="card"><small id="c2-t">${ecart(p.at(-1)?.y, S.buts.poids)}</small><div class="step" style="margin:12px 0"><button data-a="po" data-j="-1" aria-label="Moins 0,1 kg">−</button><div><input id="poids" inputmode="decimal" aria-label="Poids du jour en kg" placeholder="–" value="${p.length ? f(p.at(-1).y) : ""}"> kg</div><button data-a="po" data-j="1" aria-label="Plus 0,1 kg">+</button></div>${p.length > 1 ? graphe("c2", p) : `<small>Ta courbe commence à la deuxième pesée.</small>`}</div>
+  <div class="card"><label class="row"><span>Poids visé (kg)</span><input class="nb" inputmode="decimal" data-but="poids" value="${S.buts.poids == null ? "" : f(S.buts.poids)}"></label><label class="row" style="margin-top:8px"><span>Rythme</span><select style="width:170px;flex:none" data-profil="rythme">${[["doux", "Doux"], ["regulier", "Régulier"], ["rapide", "Rapide"], ["manuel", "Réglé à la main"]].map(([k, t]) => `<option value="${k}" ${S.profil.rythme == k ? "selected" : ""}>${t}</option>`).join("")}</select></label><div id="prog-t" style="margin-top:14px">${programme()}</div></div>
   <h2>Historique</h2><div class="pad" style="margin-inline:0">${S.hist.length ? S.hist.slice(-40).reverse().map(x => `<details class="card"><summary><span><h3>${h(x.n)}</h3><small>${court(x.date)} · ${x.min} min</small></span></summary>${x.x.map(y => `<p style="margin-top:8px">${h(E(y.id).n)}<br><small>${y.sets ? y.sets.map(s => serie(E(y.id), s)).join(", ") : y.min + " min"}</small></p>`).join("")}<button class="ghost" style="margin-top:8px" data-a="x-hist" data-k="${x.id}">Supprimer cette séance</button></details>`).join("") : `<div class="card">Aucune séance pour l'instant.</div>`}</div>`;
 }
 const copie = (t, k) => `<button data-a="copier" data-k="${k}">${t}</button>`;
@@ -128,12 +137,12 @@ function rSante() {
   <li>Lance-le avec ▶, accepte les autorisations (Steps doit être activé), puis reviens ici et touche Actualiser</li>
   <li>Onglet <b>Automation</b> : touche +, puis <b>App</b>. Choisis une appli que tu ouvres tous les jours, « Is Opened », « Run Immediately », puis Ma Santé</li></ol><p style="margin-top:12px"><small>Les noms changent un peu selon la version d'iOS. La valeur copiée contient ta clé : ne partage pas ce raccourci.</small></p></details>`;
 }
-const texteCal = () => { const b = L.budget(S, auj()); return b.calcul ? `Aujourd'hui : ${kc(b.k)} à manger. Le total monte avec tes pas et tes séances.` : `Il manque ${L.manque(S, auj()).join(", ")}. En attendant, l'objectif de calories reste fixe.`; };
+const texteCal = () => { const b = L.budget(S, auj()); return b.calcul ? `Aujourd'hui : ${kc(b.k)} à manger. Le total monte avec tes pas et tes séances. Ton poids visé et ton rythme sont dans Progrès.` : `Il manque ${L.manque(S, auj()).join(", ")}. En attendant, l'objectif de calories reste fixe.`; };
 function vRegl() {
-  const auto = !L.manque(S, auj()).length, P = S.profil, pr = (k, t) => `<label class="row"><span>${t}</span><input class="nb" inputmode="numeric" data-profil="${k}" value="${P[k] ?? ""}"></label>`;
+  const auto = !L.manque(S, auj()).length, P = S.profil, main = P.rythme == "manuel", pr = (k, t) => `<label class="row"><span>${t}</span><input class="nb" inputmode="numeric" data-profil="${k}" value="${P[k] ?? ""}"></label>`;
   const c = (k, t) => `<label class="row"><span>${t}</span><input class="nb" inputmode="decimal" data-but="${k}" value="${S.buts[k] == null ? "" : f(S.buts[k])}"></label>`;
-  return `<div class="head"><div class="row"><h1>Réglages</h1><button data-a="tab" data-k="jour">Fermer</button></div></div><h2>Objectifs</h2><div class="card list">${c("poids", "Poids visé (kg)")}${c("pas", "Pas par jour")}${auto ? "" : c("kcal", "Calories")}${c("p", "Protéines (g)")}${auto ? "" : c("g", "Glucides (g)")}${c("l", "Lipides (g)")}${c("repos", "Repos entre séries (s)")}</div>
-  <h2 id="r-cal">Calcul des calories</h2><div class="card list"><label class="row"><span>Sexe</span><select style="width:112px" data-profil="sexe"><option value="">–</option><option value="h" ${P.sexe == "h" ? "selected" : ""}>Homme</option><option value="f" ${P.sexe == "f" ? "selected" : ""}>Femme</option></select></label>${pr("cm", "Taille (cm)")}${pr("ne", "Année de naissance")}${pr("moins", "Déficit par jour (kcal)")}<small id="r-cal-t" style="display:block">${texteCal()}</small></div>
+  return `<div class="head"><div class="row"><h1>Réglages</h1><button data-a="tab" data-k="jour">Fermer</button></div></div><h2>Objectifs</h2><div class="card list">${c("pas", "Pas par jour")}${auto ? "" : c("kcal", "Calories")}${auto && !main ? "" : c("p", "Protéines (g)")}${auto ? "" : c("g", "Glucides (g)")}${auto && !main ? "" : c("l", "Lipides (g)")}${c("repos", "Repos entre séries (s)")}</div>
+  <h2 id="r-cal">Calcul des calories</h2><div class="card list"><label class="row"><span>Sexe</span><select style="width:112px" data-profil="sexe"><option value="">–</option><option value="h" ${P.sexe == "h" ? "selected" : ""}>Homme</option><option value="f" ${P.sexe == "f" ? "selected" : ""}>Femme</option></select></label>${pr("cm", "Taille (cm)")}${pr("ne", "Année de naissance")}${main ? pr("moins", "Déficit par jour (kcal)") : ""}<small id="r-cal-t" style="display:block">${texteCal()}</small></div>
   <h2>Scan des plats</h2><div class="card"><div class="row"><span>${scan.lireCle() ? "Clé enregistrée sur ce téléphone" : "Aucune clé pour l'instant"}</span>${scan.lireCle() ? `<button data-a="x-cle">Retirer</button>` : `<button data-a="cle">Ajouter</button>`}</div></div>
   <h2>Sauvegarde</h2><div class="card"><p>Tes séances et tes repas sont seulement sur ce téléphone. Garde une copie dans Fichiers ou iCloud.</p><p><small>${S.sauve ? "Dernière copie : " + court(L.cle(new Date(S.sauve))) : "Aucune copie pour l'instant."}</small></p><div class="duo" style="margin:14px 0 0"><button class="go" data-a="exporter">Sauvegarder</button><button data-a="importer">Restaurer</button></div></div>
   <h2 id="r-sante">Pas</h2>${rSante()}`;
@@ -251,15 +260,16 @@ document.addEventListener("click", async ev => {
   const r = await A[b.dataset.a](b.dataset.k, +b.dataset.j, R, R?.x[R.i]); if (r === false) return; garder(); show(r === true);
   if (r !== true) [...app.querySelectorAll("[data-a]")].find(x => cible(x) == c)?.focus({ preventScroll: true });
 });
+const suite = () => { if ($("r-cal-t")) $("r-cal-t").textContent = texteCal(); if ($("prog-t")) { $("prog-t").innerHTML = programme(); $("c2-t").textContent = ecart(L.poids(S).at(-1)?.y, S.buts.poids); } };
 // Les champs se mettent à jour sur place : redessiner ici ferait perdre l'appui suivant.
 document.addEventListener("input", e => {
   const t = e.target, d = t.dataset;
   if (t.id == "al-q") return resultats();
   if (t.id == "note") re(S.run.x[S.run.i].id).note = t.value; else if (t.id == "kg") { const n = L.nombre(t.value); if (n == null) return; const o = S.run.x[S.run.i]; poser(o, n); } else if (t.id == "pas") { const n = L.lirePas(t.value); if (n == null) delete jour(U.date).pas; else jour(U.date).pas = n; $("pas-b").innerHTML = barre(n || 0, S.buts.pas); $("calc").innerHTML = calcul(); $("jauge").innerHTML = cJauge(); }
-  else if (t.id == "poids") { const n = L.nombre(t.value); if (n > 20 && n < 400) jour(auj()).poids = n; else delete jour(auj()).poids; $("c2-t").textContent = ecart(n, S.buts.poids); courbes(); }
+  else if (t.id == "poids") { const n = L.nombre(t.value); if (n > 20 && n < 400) jour(auj()).poids = n; else delete jour(auj()).poids; suite(); courbes(); }
   else if (d.scan) { const a = T.r.al[d.scan]; a.q = Math.min(3000, Math.max(0, L.nombre(t.value) || 0)); $("s-k" + d.scan).textContent = sKcal(a); $("s-t").innerHTML = sTotal(); return; }
-  else if (d.profil) { const n = L.nombre(t.value); S.profil[d.profil] = d.profil == "sexe" ? t.value || null : d.profil == "moins" ? Math.min(1000, Math.round(n || 0)) : n && Math.round(n); $("r-cal-t").textContent = texteCal(); }
-  else if (d.but) { const n = L.nombre(t.value); if (n) S.buts[d.but] = d.but == "poids" ? n : Math.round(n); else if (d.but == "poids") S.buts.poids = null; else return; } else return; garder();
+  else if (d.profil) { const n = L.nombre(t.value); S.profil[d.profil] = d.profil == "sexe" || d.profil == "rythme" ? t.value || null : d.profil == "moins" ? Math.min(1000, Math.round(n || 0)) : n && Math.round(n); suite(); }
+  else if (d.but) { const n = L.nombre(t.value); if (n) S.buts[d.but] = d.but == "poids" ? n : Math.round(n); else if (d.but == "poids") S.buts.poids = null; else return; if (d.but == "poids") suite(); } else return; garder();
 });
 dlg.addEventListener("close", () => T?.stop?.abort()); // fermer la fenêtre arrête l'analyse en cours
 const recevoir = async fichier => { const t = T = { precision: "" }; ouvrir(`<h3>Scanner un plat</h3>${attente2("Préparation de la photo…")}${fin}`); try { t.image = await scan.reduire(fichier); if (T == t && dlg.open) fPhoto(); } catch (e) { if (T == t) { dlg.close(); dire(e.message); } } };

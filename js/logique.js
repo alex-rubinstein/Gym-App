@@ -5,7 +5,7 @@ const H = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 3
 const copie = o => JSON.parse(JSON.stringify(o));
 export const neuf = () => ({
   v: VERSION_DONNEES, pret: false, prog: "pp", plan: copie(SEMAINES), ses: copie(SEANCES), perso: {}, regl: {},
-  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, profil: { sexe: null, cm: null, ne: null, moins: 300 }, jours: {}, hist: [], fav: [], run: null, sauve: null,
+  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, profil: { sexe: null, cm: null, ne: null, rythme: "regulier", moins: 300 }, jours: {}, hist: [], fav: [], run: null, sauve: null,
 });
 export const ex = (S, id) => S.perso[id] || EX[id];
 export const tous = S => ({ ...EX, ...S.perso });
@@ -117,24 +117,55 @@ export function lireSante(texte) {
 export function noterSante(S, d) { for (const k in d.pas) (S.jours[k] ||= {}).pas = d.pas[k]; }
 
 // ---- Dépense et calories du jour
-// Pesée du jour, sinon la dernière avant, sinon la première.
-const pesee = (S, k) => { const p = poids(S); return (p.findLast(x => x.d <= k) || p[0])?.y; };
+const ecartJours = (a, b) => Math.round((date(b) - date(a)) / 864e5);
+// Poids lissé : l'eau fait bouger la balance de plus d'un kilo d'un jour à l'autre. Avant la première pesée, celle-ci sert.
+export function tendance(S, k) {
+  const p = poids(S); if (!p.length) return null; let t = p[0].y;
+  for (let i = 1; i < p.length && p[i].d <= k; i++) t += (p[i].y - t) * (1 - .9 ** ecartJours(p[i - 1].d, p[i].d)); return t;
+}
 // Marche, en plus du repos : environ 0,5 kcal par kg et par km (équation de l'ACSM), pas de 75 cm.
-export function kcalPas(S, k) { const kg = pesee(S, k), n = S.jours[k]?.pas; return kg && n ? Math.round(n * .00075 * .5 * kg) : 0; }
+export function kcalPas(S, k) { const kg = tendance(S, k), n = S.jours[k]?.pas; return kg && n ? Math.round(n * .00075 * .5 * kg) : 0; }
 // Séances, en plus du repos. Une série avec sa récupération : 0,085 kcal par kg (Lytle 2019 et Compendium 2024 concordent).
 // Jambes × 1,6 (squat et soulevé de terre : 5 MET au lieu de 3,5), poids du corps × 0,8 (3 MET).
 export function kcalSeance(S, k) {
-  const kg = pesee(S, k), par = x => { const e = ex(S, x.id); return !e ? 0 : x.sets ? x.sets.length * .085 * (e.g == "Jambes" ? 1.6 : e.t == "corps" ? .8 : 1) : e.o?.find(o => o[0] == x.min)?.[2] || 0; };
+  const kg = tendance(S, k), par = x => { const e = ex(S, x.id); return !e ? 0 : x.sets ? x.sets.length * .085 * (e.g == "Jambes" ? 1.6 : e.t == "corps" ? .8 : 1) : e.o?.find(o => o[0] == x.min)?.[2] || 0; };
   return kg ? Math.round(kg * S.hist.filter(h => h.date == k).reduce((t, h) => t + h.x.reduce((a, x) => a + par(x), 0), 0)) : 0;
 }
 export function manque(S, k) {
   const { sexe, cm, ne } = S.profil, age = +k.slice(0, 4) - ne, l = [];
-  if (sexe != "h" && sexe != "f") l.push("ton sexe"); if (!(cm >= 120 && cm <= 230)) l.push("ta taille"); if (!(ne && age >= 18 && age <= 100)) l.push("ton année de naissance"); if (!pesee(S, k)) l.push("ton poids"); return l;
+  if (sexe != "h" && sexe != "f") l.push("ton sexe"); if (!(cm >= 120 && cm <= 230)) l.push("ta taille"); if (!(ne && age >= 18 && age <= 100)) l.push("ton année de naissance"); if (!tendance(S, k)) l.push("ton poids"); return l;
 }
-// Repos : équation de Mifflin-St Jeor, × 1,2 pour la vie courante sans marche. Le total à manger ne descend jamais sous le repos seul.
+// Rythme en part du poids par semaine. 0,5 à 1 % garde le muscle (Helms 2014), 500 kcal au plus (Murphy et Koehler 2022). Prise : moitié moins vite.
+export const RYTHMES = { doux: .003, regulier: .005, rapide: .007 };
+const KG = 7700, IMC_MIN = 18.5;
+// Kilos à perdre cette semaine (négatif : à prendre). Le pas diminue près de l'objectif, puis passe en maintien.
+function pas7(kg, but, r) { const reste = kg - but; return Math.abs(reste) <= .3 ? 0 : reste > 0 ? Math.min(kg * r, reste / 2, 3500 / KG) : -Math.min(kg * r / 2, -reste / 2); }
+export function programme(S, k) {
+  const kg = tendance(S, k), but = S.buts.poids, { cm, rythme, moins } = S.profil; if (rythme == "manuel") return { etat: "manuel", moins };
+  if (!but) return { etat: "sans", moins: 0 }; if (but < IMC_MIN * (cm / 100) ** 2 && but < kg) return { etat: "bas", moins: 0, mini: Math.ceil(IMC_MIN * (cm / 100) ** 2) };
+  const r = RYTHMES[rythme] || RYTHMES.regulier, sem = pas7(kg, but, r); if (!sem) return { etat: "atteint", moins: 0 };
+  let x = kg, n = 0; for (let d; n < 260 && (d = pas7(x, but, r)); n++) x -= d;
+  const fin = date(k); fin.setDate(fin.getDate() + 7 * n); return { etat: sem > 0 ? "perte" : "prise", sem: Math.abs(sem), moins: Math.round(sem * KG / 70) * 10, fin: cle(fin) };
+}
+// Repos : équation de Mifflin-St Jeor, × 1,2 pour la vie courante sans marche.
+const repos = (S, k) => 10 * tendance(S, k) + 6.25 * S.profil.cm - 5 * (k.slice(0, 4) - S.profil.ne) + (S.profil.sexe == "h" ? 5 : -161);
+const formule = (S, k) => Math.round(repos(S, k) * 1.2) + kcalPas(S, k) + kcalSeance(S, k);
+// Dépense réelle = calories mangées − variation du poids, sur les 4 semaines avant ce lundi. Rend l'écart avec la formule, ou null s'il manque des données.
+// Plus les pesées sont dispersées, moins l'écart compte. 300 kcal au plus.
+export function ajustement(S, k) {
+  const fin = date(lundi(date(k))), jours = Array.from({ length: 28 }, (_, i) => { const d = new Date(fin); d.setDate(d.getDate() - 28 + i); return cle(d); });
+  const mange = d => total(S.jours[d]?.repas || []).k, debut = jours.findIndex(mange); if (debut < 0) return null;
+  const vus = jours.slice(debut), pleins = vus.filter(d => mange(d) >= repos(S, d) * .6), P = vus.flatMap((d, i) => S.jours[d]?.poids ? [[i, S.jours[d].poids]] : []);
+  if (pleins.length < 12 || pleins.length < vus.length * .7 || P.length < 6 || P.at(-1)[0] - P[0][0] < 12) return null;
+  const moy = l => l.reduce((a, b) => a + b, 0) / l.length, mx = moy(P.map(q => q[0])), my = moy(P.map(q => q[1])), sxx = P.reduce((a, [x]) => a + (x - mx) ** 2, 0), pente = P.reduce((a, [x, y]) => a + (x - mx) * (y - my), 0) / sxx;
+  const bruit = Math.max(.4, Math.sqrt(P.reduce((a, [x, y]) => a + (y - my - pente * (x - mx)) ** 2, 0) / (P.length - 2))), doute = bruit / Math.sqrt(sxx) * KG;
+  const e = moy(pleins.map(d => mange(d) - formule(S, d))) - pente * KG; return Math.round(Math.max(-300, Math.min(300, e * 200 ** 2 / (200 ** 2 + doute ** 2))) / 10) * 10;
+}
+// Le total à manger ne descend jamais sous le repos seul. Protéines : 1,9 g par kg en perte, 1,6 sinon. L'activité s'ajoute en glucides.
 export function budget(S, k) {
-  const { kcal, p, g, l } = S.buts; if (manque(S, k).length) return { k: kcal, p, g, l, calcul: null };
-  const { sexe, cm, ne, moins } = S.profil, mb = 10 * pesee(S, k) + 6.25 * cm - 5 * (k.slice(0, 4) - ne) + (sexe == "h" ? 5 : -161);
-  const base = Math.round(mb * 1.2), marche = kcalPas(S, k), seance = kcalSeance(S, k), voulu = base + marche + seance - moins, total = Math.max(Math.round(mb), voulu);
-  return { k: total, p, g: Math.max(0, Math.round((total - 4 * p - 9 * l) / 4)), l, calcul: { base, marche, seance, moins, plancher: total > voulu } };
+  const b = S.buts; if (manque(S, k).length) return { k: b.kcal, p: b.p, g: b.g, l: b.l, calcul: null };
+  const mb = repos(S, k), base = Math.round(mb * 1.2), marche = kcalPas(S, k), seance = kcalSeance(S, k), { etat, moins } = programme(S, k), ajuste = ajustement(S, k);
+  const voulu = base + marche + seance + (ajuste || 0) - moins, total = Math.max(Math.round(mb), voulu), main = etat == "manuel";
+  const p = main ? b.p : Math.round(tendance(S, k) * (moins > 0 ? 1.9 : 1.6)), l = main ? b.l : Math.round(Math.max(mb, base + (ajuste || 0) - moins) * .3 / 9);
+  return { k: total, p, g: Math.max(0, Math.round((total - 4 * p - 9 * l) / 4)), l, calcul: { base, marche, seance, ajuste, moins, plancher: total > voulu } };
 }
