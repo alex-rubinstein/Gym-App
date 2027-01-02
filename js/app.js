@@ -79,7 +79,7 @@ function vProg() {
 }
 // ---- Nutrition ----
 const plat = r => { let a = 0; const t = Object.values(r.i).reduce((x, y) => x + y, 0); return `<div class="plat" aria-hidden="true" style="background:conic-gradient(${Object.entries(r.i).map(([i, g]) => { const d = a; a += g / t * 100; return `${ING[i][5]} ${d}% ${a}%`; }).join(",")})"></div>`; };
-const VIANDE = ["poulet", "cuisse", "dinde", "boeuf", "saumon", "cabillaud", "crevette", "thon", "sardine"], FILTRES = { tout: ["Toutes", () => 1], favr: ["Favoris", r => S.favr.includes(r.id)], avance: ["À cuisiner d'avance", r => r.c], budget: ["Moins de 3 $", r => Math.round(L.prix(r) * 10) < 30], matin: ["Matin et collation", r => r.m == "collation"], vite: ["15 min ou moins", r => r.min <= 15], vege: ["Végétarien", r => !VIANDE.some(v => v in r.i)], prot: ["40 g de protéines", r => L.macros(r).p >= 40] };
+const FILTRES = { tout: ["Toutes", () => 1], favr: ["Favoris", r => S.favr.includes(r.id)], avance: ["À cuisiner d'avance", r => r.c], budget: ["Moins de 3 $", r => Math.round(L.prix(r) * 10) < 30], matin: ["Matin et collation", r => r.m == "collation"], vite: ["15 min ou moins", r => r.min <= 15], prot: ["40 g de protéines", r => L.macros(r).p >= 40] };
 const kc = n => n.toLocaleString("fr-FR") + " kcal";
 const signe = n => (n < 0 ? "− " : "+ ") + kc(Math.abs(n));
 const liste2 = m => m.length > 1 ? m.slice(0, -1).join(", ") + " et " + m.at(-1) : m[0];
