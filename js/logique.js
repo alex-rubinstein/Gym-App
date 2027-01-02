@@ -1,11 +1,11 @@
 // Calculs purs, sans écran ni stockage. Testés dans tests/logique.test.mjs.
-import { EX, SEANCES, SEMAINES, PROGRAMMES, ZONES, ING, RECETTES } from "./donnees.js";
+import { EX, SEANCES, SEMAINES, PROGRAMMES, ZONES, ING, RECETTES, ACHAT, RAYONS } from "./donnees.js";
 export const VERSION_DONNEES = 1;
 const H = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40], P = [1.1, 3.4, 5.7, 7.9, 10.2, 12.5, 14.7, 17], M = [5, 7, 9, 11, 14, 16, 18, 20, 23, 27, 32, 36, 41, 45, 50, 54, 59, 64, 68, 73, 77, 82, 86, 91];
 const copie = o => JSON.parse(JSON.stringify(o));
 export const neuf = () => ({
   v: VERSION_DONNEES, pret: false, prog: "pp", plan: copie(SEMAINES), ses: copie(SEANCES), perso: {}, regl: {},
-  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, profil: { sexe: null, cm: null, ne: null, rythme: "regulier", moins: 300 }, jours: {}, hist: [], fav: [], favr: [], run: null, sauve: null,
+  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, profil: { sexe: null, cm: null, ne: null, rythme: "regulier", moins: 300 }, jours: {}, hist: [], fav: [], favr: [], menu: {}, courses: {}, frigo: [], run: null, sauve: null,
 });
 export const ex = (S, id) => S.perso[id] || EX[id];
 export const tous = S => ({ ...EX, ...S.perso });
@@ -76,7 +76,39 @@ export const total = l => l.reduce((t, r) => ({ k: t.k + r.k, p: t.p + r.p, g: t
 // Prix des ingrédients d'une portion, en dollars. Une estimation : on achète des paquets entiers.
 export const prix = r => Object.entries(r.i).reduce((t, [i, g]) => t + ING[i][6] * g / 100, 0);
 // Ce qui rentre dans les calories restantes d'abord, puis ce qui va avec l'heure. L'ordre change chaque jour pour varier.
-export const suggestions = (reste, k = "", matin = false) => { const x = r => { let n = 7; for (const c of k + r.id) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0; return Math.imul(n ^ n >>> 15, 2654435761) >>> 0; }; return [...RECETTES].sort((a, b) => (macros(a).k > reste) - (macros(b).k > reste) || ((a.m == "collation") - (b.m == "collation")) * (matin ? -1 : 1) || x(a) - x(b)); };
+export const suggestions = (reste, k = "", heure = "") => { const x = r => { let n = 7; for (const c of k + r.id) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0; return Math.imul(n ^ n >>> 15, 2654435761) >>> 0; }; return [...RECETTES].sort((a, b) => (macros(a).k > reste) - (macros(b).k > reste) || ((a.m == "collation") - (b.m == "collation")) * (heure == "matin" ? -1 : 1) || (heure == "soir" && (a.min > 15) - (b.min > 15)) || x(a) - x(b)); };
+
+// ---- Cuisine : plats prévus (menu), courses, portions déjà cuisinées (frigo) ----
+const recette = id => RECETTES.find(r => r.id == id);
+export const prevus = S => Object.keys(S.menu).map(id => ({ r: recette(id), q: S.menu[id] }));
+// Liste de courses : tout est additionné, puis arrondi aux paquets entiers. Un peu de marge évite d'ouvrir une boîte pour quelques grammes.
+export function courses(S) {
+  const t = {}; for (const { r, q } of prevus(S)) for (const i in r.i) t[i] = (t[i] || 0) + r.i[i] * q;
+  return Object.keys(RAYONS).map(k => ({ n: RAYONS[k], l: Object.keys(t).filter(i => ACHAT[i][0] == k).map(i => {
+    const g = Math.round(t[i]), [, pq, nom] = ACHAT[i], nb = pq ? Math.max(1, Math.ceil(g / pq - .12)) : Math.ceil(g / 453.6 * 4 - .2) / 4;
+    return { i, g, nb, nom: nom || "lb", prix: ING[i][6] / 100 * nb * (pq || 453.6), fait: S.courses[i] >= g };
+  }).sort((a, b) => ING[a.i][0].localeCompare(ING[b.i][0], "fr")) })).filter(x => x.l.length);
+}
+export function prevoir(S, id, n) {
+  const q = Math.min(10, Math.max(0, (S.menu[id] || 0) + n)); if (q) S.menu[id] = q; else delete S.menu[id];
+  const utiles = new Set(prevus(S).flatMap(x => Object.keys(x.r.i))); for (const i in S.courses) if (!utiles.has(i)) delete S.courses[i];
+}
+// Trois plats à cuisiner d'avance : les favoris d'abord, des protéines différentes, au moins deux qui se congèlent.
+export function proposer(S, k) {
+  const l = suggestions(Infinity, k).filter(r => r.c && r.m == "repas").sort((a, b) => S.favr.includes(b.id) - S.favr.includes(a.id) || b.c - a.c), base = r => ["poulet", "cuisse"].some(i => i in r.i) ? "poulet" : ["dinde", "boeuf", "thon", "tofu", "oeuf"].find(i => i in r.i) || "legumes", out = [];
+  for (const r of l) if (out.length < 3 && !out.some(x => base(x) == base(r)) && (r.c == 2 || out.filter(x => x.c == 1).length < 1)) out.push(r);
+  return out;
+}
+export const JOURS_FRIGO = 3; // l'USDA donne 3 à 4 jours : on garde le plus prudent
+export function cuisine(S, id, k) {
+  const r = recette(id), q = S.menu[id]; if (!q) return null; const m = macros(r), lot = { id: Date.now().toString(36) + id, r: id, n: r.n, ...m, c: r.c || 0, d: k, q, z: 0 };
+  S.frigo = S.frigo.filter(x => x.q + x.z > 0); S.frigo.push(lot); prevoir(S, id, -q); return lot;
+}
+export const finir = lot => { const d = date(lot.d); d.setDate(d.getDate() + JOURS_FRIGO); return cle(d); };
+export const prets = S => S.frigo.filter(x => x.q + x.z > 0).sort((a, b) => !a.q - !b.q || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+// Le frigo d'abord, puis le congélateur.
+export function mangerLot(S, id, m) { const x = S.frigo.find(x => x.id == id); if (!x || !(x.q + x.z)) return null; const gele = !x.q; if (gele) x.z--; else x.q--; return { n: x.n, k: x.k, p: x.p, g: x.g, l: x.l, m, lot: id, ...(gele && { gele }) }; }
+export function rendreLot(S, repas) { const x = repas.lot && S.frigo.find(x => x.id == repas.lot); if (x) repas.gele ? x.z++ : x.q++; }
 
 const objet = o => o && typeof o == "object" && !Array.isArray(o), num = n => typeof n == "number" && Number.isFinite(n) && n >= 0;
 export function importer(texte) {
@@ -86,6 +118,9 @@ export function importer(texte) {
   const b = neuf(), r = { ...b, ...d, v: VERSION_DONNEES, buts: { ...b.buts, ...d.buts }, profil: { ...b.profil, ...d.profil }, plan: { ...b.plan, ...d.plan }, ses: { ...b.ses, ...d.ses } };
   for (const id in r.perso) { const e = r.perso[id]; if (!objet(e) || typeof e.n != "string" || !["machine", "halteres", "corps"].includes(e.t) || !Array.isArray(e.kg) || !Array.isArray(e.c)) delete r.perso[id]; }
   for (const h of r.hist) if (!objet(h) || !/^\d{4}-\d\d-\d\d$/.test(h.date) || !Array.isArray(h.x) || h.x.some(x => x.sets ? !x.sets.every(s => num(s.kg) && num(s.r)) : !num(x.min))) throw new Error("L'historique de ce fichier est abîmé.");
+  const entier = n => Number.isInteger(n) && n >= 0;
+  r.menu = Object.fromEntries(Object.entries(objet(r.menu) ? r.menu : {}).filter(([id, q]) => recette(id) && entier(q) && q)); r.courses = Object.fromEntries(Object.entries(objet(r.courses) ? r.courses : {}).filter(([i, g]) => i in ING && num(g)));
+  r.frigo = (Array.isArray(r.frigo) ? r.frigo : []).filter(x => objet(x) && typeof x.id == "string" && typeof x.n == "string" && /^\d{4}-\d\d-\d\d$/.test(x.d) && entier(x.q) && entier(x.z) && [x.k, x.p, x.g, x.l].every(num));
   const ok = i => !!ex(r, i);
   r.hist = r.hist.map(h => ({ ...h, x: h.x.filter(x => ok(x.id)) })).filter(h => h.x.length);
   for (const k in r.ses) r.ses[k] = { ...r.ses[k], x: r.ses[k].x.filter(ok) };

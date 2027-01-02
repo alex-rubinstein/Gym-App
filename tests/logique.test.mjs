@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import * as L from "../js/logique.js"; import { EX, SEANCES, ING, RECETTES, PROGRAMMES, SEMAINES } from "../js/donnees.js"; import { readFileSync } from "node:fs"; import { preparer, chercher, associer } from "../js/aliments.js";
+import * as L from "../js/logique.js"; import { EX, SEANCES, ING, RECETTES, PROGRAMMES, SEMAINES, ACHAT, RAYONS } from "../js/donnees.js"; import { readFileSync } from "node:fs"; import { preparer, chercher, associer } from "../js/aliments.js";
 const etat = (hist = []) => ({ ...L.neuf(), hist });
 const s = (...l) => l.map(([kg, r]) => ({ kg, r }));
 const passe = (id, sets, v = 0) => ({ date: "2026-12-29", x: [{ id, v, sets }] });
@@ -138,6 +138,23 @@ test("recettes : variées, complètes et sous 7 $", () => {
 });
 test("suggestions : changent chaque jour, selon l'heure", () => {
   const n = (k, matin) => L.suggestions(5000, k, matin).map(r => r.id); assert.deepEqual(n("2027-01-02"), n("2027-01-02")); assert.notDeepEqual(n("2027-01-02").slice(0, 8), n("2027-01-03").slice(0, 8));
-  assert.ok(L.suggestions(5000, "2027-01-02").slice(0, 8).every(r => r.m == "repas")); assert.ok(L.suggestions(5000, "2027-01-02", true).slice(0, 8).every(r => r.m == "collation"));
-  const vus = new Set(); for (let j = 1; j < 15; j++) n("2027-01-" + String(j).padStart(2, "0")).slice(0, 8).forEach(x => vus.add(x)); assert.ok(vus.size >= 25, "deux semaines : " + vus.size); assert.deepEqual(L.importer(JSON.stringify({ ...L.neuf(), favr: undefined })).favr, []);
+  assert.ok(L.suggestions(5000, "2027-01-02").slice(0, 8).every(r => r.m == "repas")); assert.ok(L.suggestions(5000, "2027-01-02", "matin").slice(0, 8).every(r => r.m == "collation"));
+  assert.ok(L.suggestions(5000, "2027-01-02", "soir").slice(0, 8).every(r => r.m == "repas" && r.min <= 15)); const vus = new Set(); for (let j = 1; j < 15; j++) n("2027-01-" + String(j).padStart(2, "0")).slice(0, 8).forEach(x => vus.add(x)); assert.ok(vus.size >= 25, "deux semaines : " + vus.size); assert.deepEqual(L.importer(JSON.stringify({ ...L.neuf(), favr: undefined })).favr, []);
+});
+test("courses : quantités additionnées, paquets entiers, coches", () => {
+  assert.deepEqual(Object.keys(ACHAT).sort(), Object.keys(ING).sort()); for (const i in ACHAT) assert.ok(ACHAT[i][0] in RAYONS && (ACHAT[i].length == 1 || (ACHAT[i].length == 3 && ACHAT[i][1] >= 90)), i);
+  const S = L.neuf(), x = i => L.courses(S).flatMap(r => r.l).find(x => x.i == i); assert.deepEqual(L.courses(S), []); L.prevoir(S, "chili", 4); L.prevoir(S, "curry-coco", 4);
+  assert.equal(x("riz").g, 4 * 60 + 4 * 70); assert.equal(x("riz").nb, 1); assert.equal(x("haricot").g, 600); assert.equal(x("haricot").nb, 3); assert.equal(x("cuisse").nb, 1.5); assert.ok(Math.abs(x("haricot").prix - 3 * 250 * .0045) < 1e-9);
+  S.courses = { riz: x("riz").g, coco: x("coco").g }; assert.ok(x("riz").fait); L.prevoir(S, "chili", 1); assert.ok(!x("riz").fait); L.prevoir(S, "curry-coco", -4); assert.ok(!("curry-coco" in S.menu) && !("coco" in S.courses) && "riz" in S.courses); L.prevoir(S, "chili", 50); assert.equal(S.menu.chili, 10);
+});
+test("cuisine d'avance : trois plats différents, portions suivies du frigo à l'assiette", () => {
+  for (let j = 1; j < 29; j++) { const l = L.proposer(L.neuf(), "2027-01-" + String(j).padStart(2, "0")); assert.equal(l.length, 3); assert.ok(l.every(r => r.c && r.m == "repas") && l.filter(r => r.c == 2).length >= 2); }
+  const F = L.neuf(); F.favr = ["fajitas"]; assert.equal(L.proposer(F, "2027-01-02")[0].id, "fajitas");
+  const S = L.neuf(), k = "2027-01-02"; assert.equal(L.cuisine(S, "chili", k), null); L.prevoir(S, "chili", 2); const lot = L.cuisine(S, "chili", k); assert.deepEqual(S.menu, {}); assert.equal(L.finir(lot), "2027-01-05"); assert.equal(lot.k, L.macros(RECETTES.find(r => r.id == "chili")).k); lot.q--; lot.z++;
+  const a = L.mangerLot(S, lot.id, "Dîner"), b = L.mangerLot(S, lot.id, "Dîner"); assert.ok(!a.gele && b.gele); assert.equal(L.mangerLot(S, lot.id, "Dîner"), null); assert.deepEqual(L.prets(S), []); L.rendreLot(S, b); assert.deepEqual([lot.q, lot.z], [0, 1]); L.rendreLot(S, { n: "Autre" }); L.rendreLot(S, a); assert.equal(lot.q, 1);
+  const R = L.importer(JSON.stringify({ ...S, menu: { chili: 2, inconnu: 3, dahl: -1 }, courses: { riz: 5, x: 1 }, frigo: [...S.frigo, { id: 1 }, null] })); assert.deepEqual([R.menu, R.courses, R.frigo.length], [{ chili: 2 }, { riz: 5 }, 1]); const V = { ...L.neuf() }; delete V.menu; delete V.courses; delete V.frigo; const W = L.importer(JSON.stringify(V)); assert.deepEqual([W.menu, W.courses, W.frigo], [{}, {}, []]);
+});
+test("écran : chaque bouton a son action, sans doublon", () => {
+  const s = readFileSync(new URL("../js/app.js", import.meta.url), "utf8"), i = s.indexOf("const A = {"), t = s.slice(i, s.indexOf("\n};", i)), l = [...t.matchAll(/(?:^\s*|[,{}]\s*)(?:async )?(?:"([\w-]+)"|([a-zA-Z]\w*))\([a-zA-Z, ]*\) \{/gm)].map(m => m[1] || m[2]).filter(k => !["if", "for", "while", "switch", "catch"].includes(k));
+  assert.ok(l.length > 70); assert.deepEqual(l.filter((k, j) => l.indexOf(k) != j), []); for (const m of s.matchAll(/data-a="([\w-]+)"/g)) assert.ok(l.includes(m[1]), "sans action : " + m[1]);
 });

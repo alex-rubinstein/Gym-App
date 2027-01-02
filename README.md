@@ -4,7 +4,7 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 
 ## Règles de conception
 
-- Chaque information se saisit et se lit à un seul endroit : séance du jour dans Séance ; exercices et semaine dans Programme ; calories, protéines, pas et recettes dans Nutrition ; charges, poids et historique dans Progrès.
+- Chaque information se saisit et se lit à un seul endroit : séance du jour dans Séance ; exercices et semaine dans Programme ; calories, protéines et pas dans Nutrition ; recettes, plats de la semaine et courses dans Cuisine ; charges, poids et historique dans Progrès.
 - 3 séries de 8 à 12 reps (15 pour les abdos). Toutes les séries au maximum : un cran de plus la fois suivante. Pour la traction assistée, un cran d'aide en moins.
 - « Peu de temps ? » lance 3 exercices d'un seul muscle, ou 30 min de cardio. Les séries comptent dans les progrès et les calories, mais la séance prévue n'est pas cochée (`k: "mini"` dans l'historique).
 - Le poids visé et le rythme se changent dans Progrès, les autres objectifs dans les réglages. Le poids n'est jamais écrit dans le code.
@@ -34,6 +34,12 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 
 - Source : Ciqual 2025, Anses, version du 3 novembre 2025, https://doi.org/10.57745/RDMHWY, Licence Ouverte 2.0. L'export utilisé vient d'une copie publique. Calories, protéines, glucides et lipides y sont identiques à ceux d'une deuxième copie, sur les 3 484 aliments. 86 aliments sans valeurs suffisantes sont écartés.
 - L'IA estime le poids de chaque aliment simple, la table donne les valeurs. Si aucun aliment ne correspond clairement, l'estimation de l'IA est gardée. Les plats composés et les étiquettes ne passent pas par la table.
+
+## Cuisine d'avance
+
+- Ma semaine : plats prévus et nombre de portions. La liste de courses additionne les ingrédients, puis arrondit aux paquets entiers (`ACHAT`, formats américains courants, estimés). Une coche tient tant que la quantité n'augmente pas.
+- Un plat cuisiné passe dans « Déjà cuisiné ». Ses portions s'ajoutent en un geste depuis Nutrition, celles du frigo avant celles du congélateur. Retirer le repas rend la portion.
+- Conservation : 3 jours au frigo, le plus prudent des 3 à 4 jours donnés par l'USDA.
 
 ## Repas récents
 
