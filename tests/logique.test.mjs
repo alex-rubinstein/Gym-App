@@ -125,3 +125,8 @@ test("code-barres : lecture d'un produit", () => {
   assert.equal(r({}, { "energy-kcal_100g": undefined, energy_100g: 2255 }).al[0].k, 539); assert.equal(r({}, { "energy-kcal_100g": "" }).al[0].k, 56); assert.match(r({}, { proteins_100g: undefined }).doute, /protéines/); assert.match(r({}, { "energy-kcal_100g": 400 }).doute, /ne vont pas ensemble/);
   for (const x of [null, {}, { nutriments: {} }, { nutriments: { "energy-kcal_100g": 5000 } }, { nutriments: { ...N, proteins_100g: 300 } }]) assert.equal(L.lireProduit(x), null); assert.equal(L.lireProduit({ nutriments: N }).n, "Produit scanné");
 });
+test("repas récents : même moment d'abord, sans doublon, valeurs les plus récentes", () => {
+  const S = L.neuf(), k = "2027-01-02", r = (n, m, c = 100) => ({ n, m, k: c, p: 1, g: 1, l: 1 }); assert.deepEqual(L.recents(S, k, "Dîner"), []);
+  S.jours = { "2026-11-01": { repas: [r("Vieux", "Dîner")] }, "2026-12-29": { repas: [r("Skyr", "Collation", 57), r("Riz", "Dîner")] }, "2026-12-30": { repas: [r("skyr ", "Collation", 80), r("Pâtes", "Dîner")] }, "2026-12-31": { poids: 75, repas: [r("Skyr", "Collation", 86), r("Banane", "Collation")] }, [k]: { repas: [r("banane", "Déjeuner")] }, "2027-01-03": { repas: [r("Demain", "Dîner")] } };
+  assert.deepEqual(L.recents(S, k, "Dîner").map(x => x.n), ["Pâtes", "Riz", "Skyr"]); assert.deepEqual(L.recents(S, k, "Collation")[0], { n: "Skyr", k: 86, p: 1, g: 1, l: 1 });
+});

@@ -35,6 +35,10 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 - Source : Ciqual 2025, Anses, version du 3 novembre 2025, https://doi.org/10.57745/RDMHWY, Licence Ouverte 2.0. L'export utilisé vient d'une copie publique. Calories, protéines, glucides et lipides y sont identiques à ceux d'une deuxième copie, sur les 3 484 aliments. 86 aliments sans valeurs suffisantes sont écartés.
 - L'IA estime le poids de chaque aliment simple, la table donne les valeurs. Si aucun aliment ne correspond clairement, l'estimation de l'IA est gardée. Les plats composés et les étiquettes ne passent pas par la table.
 
+## Repas récents
+
+- Repas des 30 derniers jours : ceux du même moment de la journée d'abord, puis les plus fréquents. Un repas déjà noté ce jour-là n'est pas proposé.
+
 ## Code-barres
 
 - Le code est lu sur le téléphone par zxing-wasm (MIT, `npm run codes`), car Safari ne sait pas le faire de façon fiable. Seul son numéro est envoyé à Open Food Facts (https://world.openfoodfacts.org, licence ODbL), sans compte ni clé. Limite : 15 demandes par minute.

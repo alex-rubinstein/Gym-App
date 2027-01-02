@@ -108,6 +108,14 @@ export const totalScan = al => Object.fromEntries(["k", "p", "g", "l"].map(c => 
 // Nom d'un repas composé à la main : « Riz blanc, Poulet ».
 export const nomRepas = al => al.map(a => a.n.split(/[,(]/)[0].trim()).join(", ").slice(0, 60) || "Repas";
 
+// ---- Repas des 30 derniers jours, sans doublon et avec les valeurs les plus récentes.
+// D'abord ceux du même moment de la journée, puis les plus fréquents, puis les derniers mangés. Ceux déjà notés ce jour-là sont écartés.
+export function recents(S, k, m) {
+  const d = date(k); d.setDate(d.getDate() - 30); const debut = cle(d), vus = new Map(), nom = r => r.n.toLowerCase().trim(), deja = new Set((S.jours[k]?.repas || []).map(nom));
+  for (const j of Object.keys(S.jours).filter(j => j >= debut && j < k).sort()) for (const r of S.jours[j].repas || []) { const v = vus.get(nom(r)); vus.set(nom(r), { r, j, n: (v?.n || 0) + 1, m: (v?.m || 0) + (r.m == m) }); }
+  return [...vus].filter(([n]) => !deja.has(n)).map(x => x[1]).sort((a, b) => (b.m > 0) - (a.m > 0) || b.n - a.n || (a.j < b.j ? 1 : a.j > b.j ? -1 : 0)).map(({ r }) => ({ n: r.n, k: r.k, p: r.p, g: r.g, l: r.l }));
+}
+
 // ---- Produit lu par code-barres (Open Food Facts). Valeurs pour 100 g, poids proposés en boutons.
 // Dernier chiffre : clé de contrôle des codes EAN et UPC.
 export function codeValide(t) { const c = String(t).replace(/\s/g, ""); if (!/^(\d{8}|\d{12,13})$/.test(c)) return null; const s = [...c].reverse().reduce((a, x, i) => a + x * (i % 2 ? 3 : 1), 0); return s % 10 ? null : c; }
