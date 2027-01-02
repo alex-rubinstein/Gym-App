@@ -68,8 +68,8 @@ test("calories du jour : objectif fixe sans profil, réglage à la main, planche
   const S = L.neuf(), k = "2026-12-30"; S.jours[k] = { pas: 10000 }; assert.equal(L.kcalPas(S, k), 0); assert.deepEqual(L.budget(S, k), { k: 2278, p: 131, g: 273, l: 73, calcul: null }); assert.equal(L.manque(S, k).length, 4);
   S.jours["2026-12-31"] = { poids: 80 }; assert.equal(L.kcalPas(S, k), 300);
   S.profil = { sexe: "h", cm: 180, ne: 1996, rythme: "manuel", moins: 300 }; const trois = [1, 2, 3].map(() => ({ kg: 10, r: 10 })); S.hist = [{ date: k, min: 600, x: [{ id: "lat", sets: trois }, { id: "squat", sets: trois }, { id: "rev", sets: trois }, { id: "walk", min: 20 }] }]; assert.equal(L.kcalSeance(S, k), 250); // 20,4 + 32,64 + 16,32 + 180,8
-  assert.deepEqual(L.budget(S, k), { k: 2386, p: 131, g: 301, l: 73, calcul: { base: 2136, marche: 300, seance: 250, ajuste: null, moins: 300, plancher: false } }); // 800 + 1125 - 150 + 5 = 1780
-  assert.equal(L.budget({ ...S, profil: { ...S.profil, sexe: "f" } }, k).calcul.base, 1937);
+  assert.deepEqual(L.budget(S, k), { k: 2742, p: 131, g: 390, l: 73, calcul: { base: 2492, marche: 300, seance: 250, ajuste: null, moins: 300, plancher: false } }); // 800 + 1125 - 150 + 5 = 1780
+  assert.equal(L.budget({ ...S, profil: { ...S.profil, sexe: "f" } }, k).calcul.base, 2260);
   S.hist = []; S.jours[k].pas = 0; S.profil.moins = 1000; const b = L.budget(S, k); assert.equal(b.k, 1780); assert.equal(b.calcul.plancher, true);
   S.profil.ne = 2015; assert.deepEqual(L.manque(S, k), ["ton année de naissance"]); assert.deepEqual(L.importer(JSON.stringify({ ...S, profil: undefined })).profil, L.neuf().profil); assert.equal(L.importer(JSON.stringify({ ...S, profil: { cm: 180, moins: 300 } })).profil.rythme, "regulier");
 });
@@ -79,7 +79,7 @@ test("programme : le déficit suit l'objectif, le rythme et le poids", () => {
   assert.ok(g(80, 70).fin < g(80, 68).fin && g(80, 70, "rapide").fin < g(80, 70).fin); assert.match(g(80, 70).fin, /^2027-0[56]/);
   assert.equal(g(70.6, 70).moins, 330); assert.equal(g(70.3, 70).etat, "atteint"); assert.equal(g(69.8, 70).moins, 0); assert.equal(g(70, 75).moins, -190); assert.equal(g(70, 75).etat, "prise"); assert.equal(g(80, null).etat, "sans");
   const bas = g(65, 55); assert.equal(bas.etat, "bas"); assert.equal(bas.mini, 60); assert.equal(bas.moins, 0);
-  const A = adulte(80, 70); assert.equal(L.budget(A, k).k, 1780); A.jours[k].pas = 10000; const b = L.budget(A, k); assert.equal(b.p, 152); assert.equal(b.k, 2136 + 300 - 440); assert.ok(Math.abs(4 * b.p + 4 * b.g + 9 * b.l - b.k) <= 8); assert.ok(b.l * 9 / b.k > .2); assert.equal(L.budget(adulte(80, 80), k).p, 128);
+  const A = adulte(80, 70); assert.equal(L.budget(A, k).k, 2492 - 440); assert.equal(L.prevu(A, k), 2492 + 300 - 440); A.jours[k].pas = 10000; assert.equal(L.prevu(A, k), null); assert.equal(L.prevu(L.neuf(), k), null); const b = L.budget(A, k); assert.equal(b.p, 152); assert.equal(b.k, 2492 + 300 - 440); assert.ok(Math.abs(4 * b.p + 4 * b.g + 9 * b.l - b.k) <= 8); assert.ok(b.l * 9 / b.k > .2); assert.equal(L.budget(adulte(80, 80), k).p, 128);
 });
 test("poids lissé : une pesée isolée compte peu, une vraie baisse finit par compter", () => {
   const S = adulte(80, 70); S.jours["2026-12-02"] = { poids: 82 }; assert.ok(Math.abs(L.tendance(S, "2026-12-02") - 80.2) < .001); assert.equal(L.tendance(S, "2026-11-01"), 80); S.jours["2027-02-01"] = { poids: 76 }; assert.ok(L.tendance(S, "2027-02-01") < 76.1); assert.equal(L.tendance(L.neuf(), "2026-12-02"), null);
@@ -90,8 +90,8 @@ const simule = (vrai, { jours = 28, noter = () => 1, peser = () => 1, bruit = .6
   for (let i = 0; i < jours; i++) { const d = new Date(d0); d.setDate(d.getDate() + i); const j = S.jours[L.cle(d)] = {}; if (peser(i)) j.poids = Math.round((kg + (alea() + alea() + alea()) * 2 * bruit) * 10) / 10; if (noter(i)) j.repas = [{ k: 1900, p: 1, g: 1, l: 1 }]; kg += (1900 - vrai) / 7700; } return S;
 };
 test("ajustement au poids réel : bon sens, borné, et rien sans données suffisantes", () => {
-  const k = "2026-12-30", l = v => Array.from({ length: 40 }, (_, g) => L.ajustement(simule(v, { graine: 1000 + g * 7919 }), k)), moy = a => a.reduce((x, y) => x + y, 0) / a.length; // formule : environ 2 130
-  const haut = moy(l(2380)), juste = moy(l(2130)), bas = moy(l(1880)); assert.ok(haut > 120 && haut <= 250, "haut " + haut); assert.ok(Math.abs(juste) < 50, "juste " + juste); assert.ok(bas < -120 && bas >= -250, "bas " + bas);
+  const k = "2026-12-30", l = v => Array.from({ length: 40 }, (_, g) => L.ajustement(simule(v, { graine: 1000 + g * 7919 }), k)), moy = a => a.reduce((x, y) => x + y, 0) / a.length; // formule : environ 2 490
+  const haut = moy(l(2740)), juste = moy(l(2490)), bas = moy(l(2240)); assert.ok(haut > 120 && haut <= 250, "haut " + haut); assert.ok(Math.abs(juste) < 50, "juste " + juste); assert.ok(bas < -120 && bas >= -250, "bas " + bas);
   assert.equal(L.ajustement(simule(4000), k), 300); assert.equal(L.ajustement(simule(2400, { jours: 10 }), k), null); assert.equal(L.ajustement(simule(2400, { noter: i => i % 2 }), k), null); assert.equal(L.ajustement(simule(2400, { peser: i => i % 7 == 0 }), k), null); assert.equal(L.ajustement(L.neuf(), k), null);
   const S = simule(2400); assert.equal(L.ajustement(S, "2026-12-28"), L.ajustement(S, "2027-01-03")); assert.equal(L.budget(S, k).calcul.ajuste, L.ajustement(S, k));
 });
@@ -105,4 +105,23 @@ test("mini-séance : un muscle à la fois, exercices connus d'abord, cardio", ()
   const r = L.lancerMini(S, "biceps", 1000); r.x[0].sets[0].ok = true; const b = L.bilan(S, r, new Date(2026, 11, 31), 61000); assert.equal(b.n, "Mini-séance biceps"); assert.equal(b.k, "mini"); assert.equal(b.x.length, 1);
   const c = L.lancerMini(S, "cardio", 1000); c.x[0].done = true; S.jours[k] = { poids: 80 }; S.hist = [L.bilan(S, c, new Date(2026, 11, 31), 61000)]; assert.deepEqual(S.hist[0].x, [{ id: "walk", min: 30 }]); assert.equal(L.kcalSeance(S, k), 229); assert.equal(L.element(S, "walk").o, 1);
   S.run = r; assert.equal(L.importer(JSON.stringify(S)).run.n, "Mini-séance biceps");
+});
+test("dépense : proche des équations officielles DRI 2023 (eau doublement marquée), homme de 24 ans", () => {
+  for (const cm of [168, 178, 190]) for (const kg of [65, 75, 90]) {
+    const S = L.neuf(), k = "2027-01-02", total = pas => { S.jours = { [k]: { poids: kg, pas } }; const c = L.budget(S, k).calcul; return c.base + c.marche; }; Object.assign(S.profil, { sexe: "h", cm, ne: 2003 }); S.buts.poids = null;
+    const inactif = 753.07 - 10.83 * 24 + 6.5 * cm + 14.1 * kg, peu = 581.47 - 10.83 * 24 + 8.3 * cm + 14.94 * kg, e1 = total(4000) / inactif - 1, e2 = (total(10000) + 100) / peu - 1; assert.ok(Math.abs(e1) < .09 && Math.abs(e2) < .09, `${cm} cm ${kg} kg : ${e1.toFixed(3)} ${e2.toFixed(3)}`);
+  }
+});
+test("programme : suit chaque changement de poids, d'objectif et de rythme", () => {
+  const k = "2027-01-02", x = (kg, but, rythme = "regulier") => { const S = adulte(kg, but, rythme); S.jours = { [k]: { poids: kg, pas: 10000 } }; return { ...L.budget(S, k), ...L.programme(S, k) }; };
+  const l = [80, 78, 76, 74, 72].map(kg => x(kg, 70)); for (let i = 1; i < l.length; i++) { assert.ok(l[i].k < l[i - 1].k && l[i].p < l[i - 1].p && l[i].moins <= l[i - 1].moins && l[i].fin < l[i - 1].fin, "étape " + i); }
+  assert.ok(x(70, 70).k > x(72, 70).k); assert.equal(x(70, 68).etat, "perte"); assert.ok(x(75, 70, "doux").k > x(75, 70).k && x(75, 70).k > x(75, 70, "rapide").k);
+});
+test("code-barres : clé de contrôle", () => { assert.equal(L.codeValide("3017620422003"), "3017620422003"); assert.equal(L.codeValide(" 3 017620 422003 "), "3017620422003"); assert.equal(L.codeValide("96385074"), "96385074"); assert.equal(L.codeValide("036000291452"), "036000291452"); for (const t of ["3017620422004", "301762042200", "", "abc", "12345"]) assert.equal(L.codeValide(t), null, t); });
+test("code-barres : lecture d'un produit", () => {
+  const N = { "energy-kcal_100g": 57, proteins_100g: 10, carbohydrates_100g: 4, fat_100g: 0 }, r = (o, n = {}) => L.lireProduit({ product_name: "Skyr nature", brands: "Marque,Autre", nutriments: { ...N, ...n }, ...o });
+  const a = r({ serving_quantity: "100", product_quantity: 400 }); assert.equal(a.n, "Skyr nature Marque"); assert.deepEqual(a.al[0], { n: "Skyr nature Marque", off: true, q: 100, b: 100, k: 57, p: 10, g: 4, l: 0 }); assert.deepEqual(a.poids, [["Portion", 100], ["Paquet", 400]]); assert.match(a.doute, /compare une fois/);
+  assert.equal(r({ product_quantity: "145" }).al[0].q, 145); assert.equal(r({ product_quantity: 1000 }).al[0].q, 100); assert.deepEqual(r({ serving_quantity: 145, product_quantity: 145 }).poids, [["Portion", 145]]);
+  assert.equal(r({}, { "energy-kcal_100g": undefined, energy_100g: 2255 }).al[0].k, 539); assert.equal(r({}, { "energy-kcal_100g": "" }).al[0].k, 56); assert.match(r({}, { proteins_100g: undefined }).doute, /protéines/); assert.match(r({}, { "energy-kcal_100g": 400 }).doute, /ne vont pas ensemble/);
+  for (const x of [null, {}, { nutriments: {} }, { nutriments: { "energy-kcal_100g": 5000 } }, { nutriments: { ...N, proteins_100g: 300 } }]) assert.equal(L.lireProduit(x), null); assert.equal(L.lireProduit({ nutriments: N }).n, "Produit scanné");
 });

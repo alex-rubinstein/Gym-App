@@ -108,6 +108,19 @@ export const totalScan = al => Object.fromEntries(["k", "p", "g", "l"].map(c => 
 // Nom d'un repas composé à la main : « Riz blanc, Poulet ».
 export const nomRepas = al => al.map(a => a.n.split(/[,(]/)[0].trim()).join(", ").slice(0, 60) || "Repas";
 
+// ---- Produit lu par code-barres (Open Food Facts). Valeurs pour 100 g, poids proposés en boutons.
+// Dernier chiffre : clé de contrôle des codes EAN et UPC.
+export function codeValide(t) { const c = String(t).replace(/\s/g, ""); if (!/^(\d{8}|\d{12,13})$/.test(c)) return null; const s = [...c].reverse().reduce((a, x, i) => a + x * (i % 2 ? 3 : 1), 0); return s % 10 ? null : c; }
+export function lireProduit(r) {
+  const u = r?.nutriments || {}, v = x => x == null || x === "" ? null : nombre(x), p = v(u.proteins_100g), g = v(u.carbohydrates_100g), l = v(u.fat_100g), kj = v(u.energy_100g), calc = 4 * (p || 0) + 4 * (g || 0) + 9 * (l || 0), k = v(u["energy-kcal_100g"]) ?? (kj == null ? null : kj / 4.184) ?? (p == null || g == null || l == null ? null : calc);
+  if (k == null || k > 950 || [p, g, l].some(x => x > 100) || (p || 0) + (g || 0) + (l || 0) > 110) return null;
+  const nom = texteCourt(r.product_name_fr, 60) || texteCourt(r.product_name, 60), marque = texteCourt(String(r.brands || "").split(",")[0], 30), n = (nom && marque && !nom.toLowerCase().includes(marque.toLowerCase()) ? `${nom} ${marque}` : nom || marque || "Produit scanné").slice(0, 60);
+  const poids = [["Portion", v(r.serving_quantity)], ["Paquet", v(r.product_quantity)]].filter(x => x[1] >= 1 && x[1] <= 3000).map(x => [x[0], Math.round(x[1])]), portion = poids.find(x => x[0] == "Portion"), paquet = poids.find(x => x[0] == "Paquet" && x[1] <= 250);
+  const trous = [p == null && "protéines", g == null && "glucides", l == null && "lipides"].filter(Boolean), fibres = v(u.fiber_100g) || 0, polyols = v(u.polyols_100g) || 0;
+  const doute = trous.length ? `Valeur absente de la base, comptée à 0 : ${trous.join(", ")}.` : Math.abs(calc + 2 * fibres - 2 * polyols - k) > Math.max(25, k * .25) ? "Les calories et les macros ne vont pas ensemble : compare avec l'étiquette." : "Rempli par des utilisateurs : compare une fois avec l'étiquette.";
+  return { n, doute, poids: poids.filter((x, i) => poids.findIndex(y => y[1] == x[1]) == i), al: [{ n, off: true, q: (portion || paquet)?.[1] || 100, b: 100, k: Math.round(k), p: p || 0, g: g || 0, l: l || 0 }] };
+}
+
 // ---- Pas envoyés par le raccourci iPhone
 const MOIS = ["jan", "fev", "mar", "avr", "mai", "juin", "juil", "aou", "sep", "oct", "nov", "dec"], MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const nu = t => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
@@ -162,9 +175,11 @@ export function programme(S, k) {
   let x = kg, n = 0; for (let d; n < 260 && (d = pas7(x, but, r)); n++) x -= d;
   const fin = date(k); fin.setDate(fin.getDate() + 7 * n); return { etat: sem > 0 ? "perte" : "prise", sem: Math.abs(sem), moins: Math.round(sem * KG / 70) * 10, fin: cle(fin) };
 }
-// Repos : équation de Mifflin-St Jeor, × 1,2 pour la vie courante sans marche.
+// Repos : équation de Mifflin-St Jeor. × 1,4 pour la vie courante sans marche : 1,2 est la valeur de quelqu'un qui reste assis ou alité.
+// Avec les pas et la séance, le total reste un peu sous les dépenses mesurées (équations DRI 2023) : voir le test.
+const VIE = 1.4;
 const repos = (S, k) => 10 * tendance(S, k) + 6.25 * S.profil.cm - 5 * (k.slice(0, 4) - S.profil.ne) + (S.profil.sexe == "h" ? 5 : -161);
-const formule = (S, k) => Math.round(repos(S, k) * 1.2) + kcalPas(S, k) + kcalSeance(S, k);
+const formule = (S, k) => Math.round(repos(S, k) * VIE) + kcalPas(S, k) + kcalSeance(S, k);
 // Dépense réelle = calories mangées − variation du poids, sur les 4 semaines avant ce lundi. Rend l'écart avec la formule, ou null s'il manque des données.
 // Plus les pesées sont dispersées, moins l'écart compte. 300 kcal au plus.
 export function ajustement(S, k) {
@@ -176,10 +191,12 @@ export function ajustement(S, k) {
   const bruit = Math.max(.4, Math.sqrt(P.reduce((a, [x, y]) => a + (y - my - pente * (x - mx)) ** 2, 0) / (P.length - 2))), doute = bruit / Math.sqrt(sxx) * KG;
   const e = moy(pleins.map(d => mange(d) - formule(S, d))) - pente * KG; return Math.round(Math.max(-300, Math.min(300, e * 200 ** 2 / (200 ** 2 + doute ** 2))) / 10) * 10;
 }
+// À manger une fois l'objectif de pas atteint, ou rien s'il l'est déjà.
+export function prevu(S, k) { const pas = S.buts.pas, j = S.jours[k] || {}; return (j.pas || 0) >= pas || manque(S, k).length ? null : budget({ ...S, jours: { ...S.jours, [k]: { ...j, pas } } }, k).k; }
 // Le total à manger ne descend jamais sous le repos seul. Protéines : 1,9 g par kg en perte, 1,6 sinon. L'activité s'ajoute en glucides.
 export function budget(S, k) {
   const b = S.buts; if (manque(S, k).length) return { k: b.kcal, p: b.p, g: b.g, l: b.l, calcul: null };
-  const mb = repos(S, k), base = Math.round(mb * 1.2), marche = kcalPas(S, k), seance = kcalSeance(S, k), { etat, moins } = programme(S, k), ajuste = ajustement(S, k);
+  const mb = repos(S, k), base = Math.round(mb * VIE), marche = kcalPas(S, k), seance = kcalSeance(S, k), { etat, moins } = programme(S, k), ajuste = ajustement(S, k);
   const voulu = base + marche + seance + (ajuste || 0) - moins, total = Math.max(Math.round(mb), voulu), main = etat == "manuel";
   const p = main ? b.p : Math.round(tendance(S, k) * (moins > 0 ? 1.9 : 1.6)), l = main ? b.l : Math.round(Math.max(mb, base + (ajuste || 0) - moins) * .3 / 9);
   return { k: total, p, g: Math.max(0, Math.round((total - 4 * p - 9 * l) / 4)), l, calcul: { base, marche, seance, ajuste, moins, plancher: total > voulu } };

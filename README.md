@@ -35,6 +35,11 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 - Source : Ciqual 2025, Anses, version du 3 novembre 2025, https://doi.org/10.57745/RDMHWY, Licence Ouverte 2.0. L'export utilisé vient d'une copie publique. Calories, protéines, glucides et lipides y sont identiques à ceux d'une deuxième copie, sur les 3 484 aliments. 86 aliments sans valeurs suffisantes sont écartés.
 - L'IA estime le poids de chaque aliment simple, la table donne les valeurs. Si aucun aliment ne correspond clairement, l'estimation de l'IA est gardée. Les plats composés et les étiquettes ne passent pas par la table.
 
+## Code-barres
+
+- Le code est lu sur le téléphone par zxing-wasm (MIT, `npm run codes`), car Safari ne sait pas le faire de façon fiable. Seul son numéro est envoyé à Open Food Facts (https://world.openfoodfacts.org, licence ODbL), sans compte ni clé. Limite : 15 demandes par minute.
+- Les valeurs sont remplies par des utilisateurs. L'appli signale une valeur absente, ou des calories qui ne vont pas avec les macros, et refuse une valeur impossible.
+
 ## Pas
 
 - Une page web ne peut pas lire Santé. Un raccourci iPhone lit les pas, puis remplace le texte de la fiche n° 1 du dépôt privé `Gym` (`PATCH`). L'appli lit cette fiche à l'ouverture.
@@ -50,7 +55,7 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 - Le poids utilisé est lissé (10 % par jour), pour ne pas suivre l'eau.
 - Protéines : 1,9 g par kg en perte, 1,6 sinon. Lipides : 30 % des calories hors activité. Le reste en glucides.
 - Sources : Helms 2014 (rythme), Murphy et Koehler 2022 (déficit) et méta-régression sur les protéines en déficit (https://www.researchgate.net/publication/388275792).
-- Repos : équation de Mifflin-St Jeor, × 1,2. Marche, en plus du repos : pas × 0,75 m × 0,5 kcal par kg et par km.
+- Repos : équation de Mifflin-St Jeor, × 1,4 pour la vie courante sans marche. 1,2 est la valeur mesurée chez des personnes qui ne marchent pas (Black 1996) : l'appli l'a utilisée jusqu'au 2 janvier 2027 et donnait environ 350 kcal de trop peu. Comparaison avec les équations officielles DRI 2023, tirées de mesures à l'eau doublement marquée : moins de 9 % d'écart (test « dépense »). Ces équations se trompent elles-mêmes de 266 kcal par jour en moyenne, d'où l'ajustement au poids réel. Marche, en plus du repos : pas × 0,75 m × 0,5 kcal par kg et par km.
 - Séance, en plus du repos : 0,085 kcal par kg et par série, récupération comprise. × 1,6 pour les jambes, × 0,8 au poids du corps. Pour 80 kg et une vingtaine de séries de 8 à 12 reps, l'équation de Lytle et al. (2019, https://pubmed.ncbi.nlm.nih.gov/30768553/) et les 3,5 MET du Compendium 2024 donnent tous deux environ 150 kcal. L'effort sans oxygène et l'après-séance ne sont pas comptés : l'estimation est plutôt basse.
 - Cardio, en plus du repos : équations de l'ACSM selon la vitesse et la pente du programme, 6,8 MET pour le vélo.
 - Le total ne descend jamais sous la dépense au repos. Rythme « Réglé à la main » : déficit, protéines et lipides viennent des réglages.

@@ -7,10 +7,12 @@
     "e2e": "node tests/parcours.mjs",
     "version-appli": "node outils/version.mjs",
     "start": "python3 -m http.server 8080",
-    "sdk": "esbuild outils/sdk.js --bundle --minify --format=esm --platform=browser --outfile=js/sdk/anthropic.js"
+    "sdk": "esbuild outils/sdk.js --bundle --minify --format=esm --platform=browser --outfile=js/sdk/anthropic.js",
+    "codes": "esbuild outils/codes.js --bundle --minify --format=esm --platform=browser --external:module --outfile=js/sdk/codes.js && cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm js/sdk/"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.25.0",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "zxing-wasm": "3.1.9"
   }
 }
