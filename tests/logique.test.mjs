@@ -130,3 +130,14 @@ test("repas récents : même moment d'abord, sans doublon, valeurs les plus réc
   S.jours = { "2026-11-01": { repas: [r("Vieux", "Dîner")] }, "2026-12-29": { repas: [r("Skyr", "Collation", 57), r("Riz", "Dîner")] }, "2026-12-30": { repas: [r("skyr ", "Collation", 80), r("Pâtes", "Dîner")] }, "2026-12-31": { poids: 75, repas: [r("Skyr", "Collation", 86), r("Banane", "Collation")] }, [k]: { repas: [r("banane", "Déjeuner")] }, "2027-01-03": { repas: [r("Demain", "Dîner")] } };
   assert.deepEqual(L.recents(S, k, "Dîner").map(x => x.n), ["Pâtes", "Riz", "Skyr"]); assert.deepEqual(L.recents(S, k, "Collation")[0], { n: "Skyr", k: 86, p: 1, g: 1, l: 1 });
 });
+test("recettes : variées, complètes et sous 7 $", () => {
+  assert.equal(new Set(RECETTES.map(r => r.id)).size, RECETTES.length); assert.equal(new Set(RECETTES.map(r => r.n)).size, RECETTES.length);
+  for (const i in ING) { const x = ING[i]; assert.equal(x.length, 8, i); assert.ok(x[6] > 0 && x[6] < 5 && /^[a-z0-9]/.test(x[7]), i); assert.ok(RECETTES.some(r => i in r.i), i + " ne sert pas"); assert.ok(Math.abs(4 * x[2] + 4 * x[3] + 9 * x[4] - x[1]) < Math.max(12, .18 * x[1]), i + " : calories et macros"); }
+  for (const r of RECETTES) { assert.ok(r.min > 0 && r.e.length && r.e.every(e => e.length > 10), r.n); const d = L.prix(r); assert.ok(d > 1 && d < 7, r.n + " " + d); }
+  assert.ok(RECETTES.filter(r => L.prix(r) < 3).length >= 15); assert.ok(Math.abs(L.prix({ i: { riz: 100, oeuf: 50 } }) - (ING.riz[6] + ING.oeuf[6] / 2)) < 1e-9);
+});
+test("suggestions : changent chaque jour, selon l'heure", () => {
+  const n = (k, matin) => L.suggestions(5000, k, matin).map(r => r.id); assert.deepEqual(n("2027-01-02"), n("2027-01-02")); assert.notDeepEqual(n("2027-01-02").slice(0, 8), n("2027-01-03").slice(0, 8));
+  assert.ok(L.suggestions(5000, "2027-01-02").slice(0, 8).every(r => r.m == "repas")); assert.ok(L.suggestions(5000, "2027-01-02", true).slice(0, 8).every(r => r.m == "collation"));
+  const vus = new Set(); for (let j = 1; j < 15; j++) n("2027-01-" + String(j).padStart(2, "0")).slice(0, 8).forEach(x => vus.add(x)); assert.ok(vus.size >= 25, "deux semaines : " + vus.size); assert.deepEqual(L.importer(JSON.stringify({ ...L.neuf(), favr: undefined })).favr, []);
+});

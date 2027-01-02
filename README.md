@@ -39,6 +39,12 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 
 - Repas des 30 derniers jours : ceux du même moment de la journée d'abord, puis les plus fréquents. Un repas déjà noté ce jour-là n'est pas proposé.
 
+## Recettes
+
+- Écrites pour l'appli. Calories et macros calculées à partir de `ING` (`js/donnees.js`), pour une portion. L'ordre change chaque jour, selon l'heure et les calories restantes.
+- Prix : estimations en dollars de janvier 2027 pour un magasin à petits prix de New York. Ils comptent la quantité utilisée, pas le paquet entier. À corriger dans `ING` avec de vrais tickets.
+- Repères trouvés : moyennes américaines de novembre 2026 du Bureau of Labor Statistics (blanc de poulet 4,02 $ la livre, bœuf maigre 8,32 $, œufs 2,30 $ la douzaine, bananes 0,65 $, tomates 2,53 $, lait 4,19 $ le gallon), listes non officielles de prix Trader Joe's de 2026 (dinde hachée 4,79 $ la livre, saumon 12,99 $, tofu 1,99 $, cottage cheese 2,99 $, gnocchis 1,99 $), pages Walmart sans date (riz, flocons d'avoine, haricots noirs, brocoli surgelé). Les autres prix sont estimés sans source.
+
 ## Code-barres
 
 - Le code est lu sur le téléphone par zxing-wasm (MIT, `npm run codes`), car Safari ne sait pas le faire de façon fiable. Seul son numéro est envoyé à Open Food Facts (https://world.openfoodfacts.org, licence ODbL), sans compte ni clé. Limite : 15 demandes par minute.
@@ -82,4 +88,4 @@ GitHub Pages publie la branche `gh-pages` : https://alex-rubinstein.github.io/Gy
 
 ## Prochaines étapes
 
-Code-barres, davantage de recettes, réglages du scan après les premiers essais.
+Recettes tirées des captures, réglages du scan après les premiers essais.

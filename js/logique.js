@@ -5,7 +5,7 @@ const H = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 3
 const copie = o => JSON.parse(JSON.stringify(o));
 export const neuf = () => ({
   v: VERSION_DONNEES, pret: false, prog: "pp", plan: copie(SEMAINES), ses: copie(SEANCES), perso: {}, regl: {},
-  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, profil: { sexe: null, cm: null, ne: null, rythme: "regulier", moins: 300 }, jours: {}, hist: [], fav: [], run: null, sauve: null,
+  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, profil: { sexe: null, cm: null, ne: null, rythme: "regulier", moins: 300 }, jours: {}, hist: [], fav: [], favr: [], run: null, sauve: null,
 });
 export const ex = (S, id) => S.perso[id] || EX[id];
 export const tous = S => ({ ...EX, ...S.perso });
@@ -73,7 +73,10 @@ export function courbe(S, id) {
 export const poids = S => Object.keys(S.jours).filter(d => S.jours[d].poids).sort().map(d => ({ d, y: S.jours[d].poids }));
 export const macros = r => { const t = { k: 0, p: 0, g: 0, l: 0 }; for (const i in r.i) ["k", "p", "g", "l"].forEach((c, j) => t[c] += ING[i][j + 1] * r.i[i] / 100); for (const c in t) t[c] = Math.round(t[c]); return t; };
 export const total = l => l.reduce((t, r) => ({ k: t.k + r.k, p: t.p + r.p, g: t.g + r.g, l: t.l + r.l }), { k: 0, p: 0, g: 0, l: 0 });
-export const suggestions = reste => RECETTES.map(r => ({ r, m: macros(r) })).sort((a, b) => (a.m.k > reste) - (b.m.k > reste) || (a.r.m == "collation") - (b.r.m == "collation") || b.m.p / b.m.k - a.m.p / a.m.k).map(x => x.r);
+// Prix des ingrédients d'une portion, en dollars. Une estimation : on achète des paquets entiers.
+export const prix = r => Object.entries(r.i).reduce((t, [i, g]) => t + ING[i][6] * g / 100, 0);
+// Ce qui rentre dans les calories restantes d'abord, puis ce qui va avec l'heure. L'ordre change chaque jour pour varier.
+export const suggestions = (reste, k = "", matin = false) => { const x = r => { let n = 7; for (const c of k + r.id) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0; return Math.imul(n ^ n >>> 15, 2654435761) >>> 0; }; return [...RECETTES].sort((a, b) => (macros(a).k > reste) - (macros(b).k > reste) || ((a.m == "collation") - (b.m == "collation")) * (matin ? -1 : 1) || x(a) - x(b)); };
 
 const objet = o => o && typeof o == "object" && !Array.isArray(o), num = n => typeof n == "number" && Number.isFinite(n) && n >= 0;
 export function importer(texte) {
