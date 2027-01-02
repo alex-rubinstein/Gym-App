@@ -5,7 +5,7 @@ const H = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 3
 const copie = o => JSON.parse(JSON.stringify(o));
 export const neuf = () => ({
   v: VERSION_DONNEES, pret: false, prog: "pp", plan: copie(SEMAINES), ses: copie(SEANCES), perso: {}, regl: {},
-  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, profil: { sexe: null, cm: null, ne: null, rythme: "regulier", moins: 300 }, jours: {}, hist: [], fav: [], favr: [], menu: {}, courses: {}, frigo: [], run: null, sauve: null,
+  buts: { poids: null, pas: 10000, kcal: 2278, p: 131, g: 273, l: 73, repos: 90 }, profil: { sexe: null, cm: null, ne: null, rythme: "regulier", moins: 300 }, jours: {}, hist: [], fav: [], favr: [], menu: {}, courses: {}, frigo: [], idees: [], run: null, sauve: null,
 });
 export const ex = (S, id) => S.perso[id] || EX[id];
 export const tous = S => ({ ...EX, ...S.perso });
@@ -90,14 +90,22 @@ export function courses(S) {
   }).sort((a, b) => ING[a.i][0].localeCompare(ING[b.i][0], "fr")) })).filter(x => x.l.length);
 }
 export function prevoir(S, id, n) {
-  const q = Math.min(10, Math.max(0, (S.menu[id] || 0) + n)); if (q) S.menu[id] = q; else delete S.menu[id];
+  const q = Math.min(10, Math.max(0, (S.menu[id] || 0) + n)); if (q) S.menu[id] = q; else { delete S.menu[id]; S.idees = S.idees.filter(x => x != id); }
   const utiles = new Set(prevus(S).flatMap(x => Object.keys(x.r.i))); for (const i in S.courses) if (!utiles.has(i)) delete S.courses[i];
 }
-// Trois plats à cuisiner d'avance : les favoris d'abord, des protéines différentes, au moins deux qui se congèlent.
-export function proposer(S, k) {
-  const l = suggestions(Infinity, k).filter(r => r.c && r.m == "repas").sort((a, b) => S.favr.includes(b.id) - S.favr.includes(a.id) || b.c - a.c), base = r => ["poulet", "cuisse"].some(i => i in r.i) ? "poulet" : ["dinde", "boeuf", "thon", "tofu", "oeuf"].find(i => i in r.i) || "legumes", out = [];
-  for (const r of l) if (out.length < 3 && !out.some(x => base(x) == base(r)) && (r.c == 2 || out.filter(x => x.c == 1).length < 1)) out.push(r);
-  return out;
+// Plats à cuisiner d'avance : les favoris d'abord, des protéines différentes, un seul au plus qui se congèle mal.
+// garder : plats qui restent dans la semaine. vus : plats déjà proposés, dans l'ordre ; le plus ancien revient en premier. non : pas cette fois.
+const base = r => ["poulet", "cuisse"].some(i => i in r.i) ? "poulet" : ["dinde", "boeuf", "thon", "tofu", "oeuf"].find(i => i in r.i) || "legumes";
+export function proposer(S, k, { n = 3, garder = [], vus = [], non = [] } = {}) {
+  const l = suggestions(Infinity, k).filter(r => r.c && r.m == "repas" && !garder.includes(r.id) && !non.includes(r.id)).sort((a, b) => vus.lastIndexOf(a.id) - vus.lastIndexOf(b.id) || S.favr.includes(b.id) - S.favr.includes(a.id)), fixes = garder.map(recette), out = [];
+  const passe = test => { for (const r of l) if (out.length < n && !out.includes(r) && test(r)) out.push(r); }, tous = () => [...fixes, ...out];
+  const varie = r => !tous().some(x => base(x) == base(r)) && (r.c == 2 || !tous().some(x => x.c == 1));
+  passe(varie); passe(() => true); return out;
+}
+// Change tous les plats proposés, ou un seul. Les plats choisis à la main restent. Les portions sont reprises.
+export function changer(S, k, vus, id) {
+  const sort = id ? [id] : S.idees.filter(x => x in S.menu), q = sort.map(x => S.menu[x]), l = proposer(S, k, { n: sort.length, garder: Object.keys(S.menu).filter(x => !sort.includes(x)), vus, non: sort });
+  sort.forEach((x, i) => { if (l[i]) { prevoir(S, x, -10); prevoir(S, l[i].id, q[i]); S.idees.push(l[i].id); } }); return l;
 }
 export const JOURS_FRIGO = 3; // l'USDA donne 3 à 4 jours : on garde le plus prudent
 export function cuisine(S, id, k) {
@@ -120,6 +128,7 @@ export function importer(texte) {
   for (const h of r.hist) if (!objet(h) || !/^\d{4}-\d\d-\d\d$/.test(h.date) || !Array.isArray(h.x) || h.x.some(x => x.sets ? !x.sets.every(s => num(s.kg) && num(s.r)) : !num(x.min))) throw new Error("L'historique de ce fichier est abîmé.");
   const entier = n => Number.isInteger(n) && n >= 0;
   r.menu = Object.fromEntries(Object.entries(objet(r.menu) ? r.menu : {}).filter(([id, q]) => recette(id) && entier(q) && q)); r.courses = Object.fromEntries(Object.entries(objet(r.courses) ? r.courses : {}).filter(([i, g]) => i in ING && num(g)));
+  r.idees = (Array.isArray(r.idees) ? r.idees : []).filter(id => id in r.menu);
   r.frigo = (Array.isArray(r.frigo) ? r.frigo : []).filter(x => objet(x) && typeof x.id == "string" && typeof x.n == "string" && /^\d{4}-\d\d-\d\d$/.test(x.d) && entier(x.q) && entier(x.z) && [x.k, x.p, x.g, x.l].every(num));
   const ok = i => !!ex(r, i);
   r.hist = r.hist.map(h => ({ ...h, x: h.x.filter(x => ok(x.id)) })).filter(h => h.x.length);

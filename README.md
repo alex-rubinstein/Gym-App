@@ -38,6 +38,7 @@ Appli de musculation à installer sur téléphone. Site statique, sans compilati
 ## Cuisine d'avance
 
 - Ma semaine : plats prévus et nombre de portions. La liste de courses additionne les ingrédients, puis arrondit aux paquets entiers (`ACHAT`, formats américains courants, estimés). Une coche tient tant que la quantité n'augmente pas.
+- Propositions : protéines différentes, un seul plat au plus qui se congèle mal. « Proposer d'autres plats » garde les plats choisis à la main et les portions.
 - Un plat cuisiné passe dans « Déjà cuisiné ». Ses portions s'ajoutent en un geste depuis Nutrition, celles du frigo avant celles du congélateur. Retirer le repas rend la portion.
 - Conservation : 3 jours au frigo, le plus prudent des 3 à 4 jours donnés par l'USDA.
 

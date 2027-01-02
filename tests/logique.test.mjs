@@ -158,3 +158,14 @@ test("écran : chaque bouton a son action, sans doublon", () => {
   const s = readFileSync(new URL("../js/app.js", import.meta.url), "utf8"), i = s.indexOf("const A = {"), t = s.slice(i, s.indexOf("\n};", i)), l = [...t.matchAll(/(?:^\s*|[,{}]\s*)(?:async )?(?:"([\w-]+)"|([a-zA-Z]\w*))\([a-zA-Z, ]*\) \{/gm)].map(m => m[1] || m[2]).filter(k => !["if", "for", "while", "switch", "catch"].includes(k));
   assert.ok(l.length > 70); assert.deepEqual(l.filter((k, j) => l.indexOf(k) != j), []); for (const m of s.matchAll(/data-a="([\w-]+)"/g)) assert.ok(l.includes(m[1]), "sans action : " + m[1]);
 });
+test("autres propositions : toujours différentes, sans toucher aux plats choisis à la main", () => {
+  for (let j = 1; j < 29; j++) {
+    const k = "2027-02-" + String(j).padStart(2, "0"), S = L.neuf(); let vus = L.proposer(S, k).map(r => r.id); for (const id of vus) { L.prevoir(S, id, 4); S.idees.push(id); }
+    const main = RECETTES.find(r => r.c && r.m == "repas" && !vus.includes(r.id)).id; L.prevoir(S, main, 2); L.prevoir(S, vus[0], 1); const tous = new Set(vus);
+    for (let t = 0; t < 12; t++) { const avant = [...S.idees], l = L.changer(S, k, vus).map(r => r.id); assert.equal(l.length, 3); assert.ok(l.every(x => !avant.includes(x) && x != main)); assert.equal(S.menu[main], 2); assert.deepEqual(Object.keys(S.menu).sort(), [main, ...l].sort()); assert.deepEqual([...S.idees].sort(), [...l].sort()); assert.equal(Object.values(S.menu).reduce((a, b) => a + b), 15); assert.ok(l.map(x => RECETTES.find(r => r.id == x)).filter(r => r.c == 1).length <= 1); vus = [...vus, ...l]; l.forEach(x => tous.add(x)); }
+    assert.ok(tous.size >= 8, k + " : " + tous.size); const un = S.idees[0], autres = S.idees.slice(1), q = S.menu[un], [r] = L.changer(S, k, vus, un); assert.ok(!(un in S.menu) && S.menu[r.id] == q && autres.every(x => x in S.menu)); L.changer(S, k, vus, main); assert.ok(!(main in S.menu));
+  }
+  // sans plat choisi à la main : 7 appuis de suite montrent au moins 13 plats différents
+  for (let j = 1; j < 29; j++) { const k = "2027-03-" + String(j).padStart(2, "0"), S = L.neuf(), vus = L.proposer(S, k).map(r => r.id); for (const id of vus) { L.prevoir(S, id, 4); S.idees.push(id); } for (let t = 0; t < 7; t++) vus.push(...L.changer(S, k, vus).map(r => r.id)); assert.ok(new Set(vus).size >= 13, k + " : " + new Set(vus).size); }
+  assert.deepEqual(L.importer(JSON.stringify({ ...L.neuf(), menu: { chili: 4 }, idees: ["chili", "dahl", 3] })).idees, ["chili"]);
+});
